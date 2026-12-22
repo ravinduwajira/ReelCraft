@@ -224,6 +224,10 @@ def split_script_into_beats(script: str, target_words_per_beat: int = 16) -> lis
 
 
 STOPWORDS = {
+    # Italian filler words, so labels pick the meaningful words in Italian videos too
+    "della", "delle", "dello", "degli", "alla", "alle", "allo", "nella", "nelle", "sono", "quando", "anche",
+    "come", "dopo", "ancora", "questo", "questa", "quello", "quella", "perché", "però", "mentre", "tutto",
+    "tutti", "molto", "ogni", "dove", "cosa", "loro", "nostro", "vostro", "sempre", "allora", "quindi",
     "the", "and", "for", "that", "this", "with", "from", "into", "your", "have",
     "just", "when", "what", "they", "them", "were", "been", "more", "than", "over",
     "only", "even", "most", "some", "very", "every", "inside", "across", "before",
@@ -245,7 +249,8 @@ def extract_callout_headline(text: str) -> tuple[str, str]:
     else:
         raw_num = ""
 
-    words = [re.sub(r"[^A-Za-z0-9$%+-]", "", w) for w in text.split()]
+    # \w keeps accented letters (è, à, ò...) and apostrophes are kept: "caffè", "l'orologio"
+    words = [re.sub(r"[^\w$%+'’-]|_", "", w) for w in text.split()]
     strong = [w.upper() for w in words if len(w) >= 4 and w.lower() not in STOPWORDS]
     if raw_num and strong:
         return f"{raw_num} {strong[0]}"[:22], strong[0]
@@ -349,7 +354,7 @@ def build_dynamic_project(
     for i, (sent, st) in enumerate(zip(sentences, style_seq)):
         headline, focus_word = extract_callout_headline(sent)
         v_kind = classify_beat_visual(sent, st)
-        words_clean = [re.sub(r"[^A-Za-z0-9]", "", w) for w in sent.split()]
+        words_clean = [re.sub(r"[^\w'’]|_", "", w) for w in sent.split()]
         cue_word = next((w for w in words_clean[1:] if len(w) >= 4), words_clean[0] if words_clean else "now")
 
         toks = [w.upper() for w in words_clean if len(w) >= 4 and w.lower() not in STOPWORDS]

@@ -159,6 +159,15 @@ def _infer_thumb_text(prompt: str, fallback: str) -> str:
     return ' '.join(fallback.split()[:3]).upper() or 'WATCH THIS'
 
 
+def _badge(text: str, limit: int = 12) -> str:
+    """Short thumbnail badge, cut at a word boundary (never 'DAI PARENT' for 'DAI PARENTI')."""
+    s = re.sub(r'\s+', ' ', str(text or '')).strip()
+    if len(s) <= limit:
+        return s
+    cut = s[:limit + 1].rsplit(' ', 1)[0]
+    return cut if cut and len(cut) <= limit else s.split(' ')[0][:limit]
+
+
 def _clean_prose(text: str) -> str:
     s = (text or '').strip()
     s = re.sub(r'```[\s\S]*?```', ' ', s)
@@ -230,7 +239,7 @@ def _generate_script_via_agy(topic: str, target_mode: str, niche: str, log_fn: C
                 full = _clean_prose(' '.join(act_texts[:-1] + [extra, act_texts[-1]]))
         return {
             'script': full,
-            'thumb_badge': str(meta.get('thumb_badge') or 'DEEP DIVE')[:10] if isinstance(meta, dict) else 'DEEP DIVE',
+            'thumb_badge': _badge(meta.get('thumb_badge') or 'DEEP DIVE') if isinstance(meta, dict) else 'DEEP DIVE',
             'thumb_headline': str(meta.get('thumb_headline') or ' '.join(topic.split()[:3]).upper())[:22] if isinstance(meta, dict) else 'WATCH THIS',
             'thumb_theme': str(meta.get('thumb_theme') or 'mystery-gold') if isinstance(meta, dict) else 'mystery-gold',
             'thumb_trend': str(meta.get('thumb_trend') or 'crash') if isinstance(meta, dict) else 'crash',
@@ -444,7 +453,7 @@ def render_antigravity_video(
     board_pngs = sorted((proj_out / 'board').glob('*.png')) if (proj_out / 'board').is_dir() else []
     hero_bg = board_pngs[0] if board_pngs else None
     headline = _infer_thumb_text(prompt, str(gen.get('thumb_headline') or slug.replace('-', ' ')))
-    badge = str(gen.get('thumb_badge') or 'NEW').strip()[:10]
+    badge = _badge(gen.get('thumb_badge') or 'NEW')
     theme = str(gen.get('thumb_theme') or preset['theme'])
     if theme not in ('finance-crash', 'tech-glow', 'mystery-gold', 'daylight-bold'):
         theme = preset['theme']
