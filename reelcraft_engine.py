@@ -334,6 +334,18 @@ def render_antigravity_video(
     narration: False makes a music-and-words video: the voice is only used to time the words, then muted.
     type_brief: extra rules for the script (a weekly type's description).
     """
+    import stickfig_engine
+    if skill in stickfig_engine.STYLES and not (voiceover and voiceover.strip()):
+        # Stick-figure styles: the cartoon engine, every shot drawn in code by Antigravity
+        lang_sf = lang if lang in LANG_RULES else 'en'
+        ratio_sf = _infer_ratio(skill, prompt)
+        return stickfig_engine.make_video(
+            re.sub(r'\s+', ' ', (prompt or '').strip()), Path(out_dir), skill=skill,
+            target=target if target in TARGET_MODES else _infer_target_mode(skill, prompt, ratio_sf),
+            voice=_infer_voice(prompt, lang_sf, voice), lang=lang_sf, lang_rule=LANG_RULES.get(lang_sf, ''),
+            brief=' '.join(b for b in (STYLE_BRIEFS.get(skill, ''), type_brief) if b),
+            out_mp4=out_mp4, out_thumb=out_thumb, log_fn=log_fn, stop_event=stop_event, narration=narration,
+        )
     # Import shared studio builders lazily so startup stays instant
     local_voice_engine, thumbnail_studio = _tools()
     import app_server as studio_mod  # noqa: E402
