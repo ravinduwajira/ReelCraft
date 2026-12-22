@@ -1,0 +1,26 @@
+# ---- Private: your connection, sign-ins and history. Never share these. ----
+.agy_bridge.json
+settings.json
+channels.json
+*.log
+.port
+# the app window's browser profile (cookies and sign-ins)
+.window/
+# studio data, sign-ins and renders
+studio/.chrome-aistudio-profile/
+studio/profiles.json
+studio/publish_queue.json
+studio/projects/
+studio/exports/
+.env
+*.env
+
+# ---- Downloaded or generated (install.ps1 gets them) ----
+studio/.models/
+mcp-app/node_modules/
+__pycache__/
+*.pyc
+.work/
+*.bak
+*.bak-*
+*.orig

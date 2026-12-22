@@ -1,0 +1,11 @@
+# ReelCraft Python packages (Python 3.11 to 3.13). setup/install.ps1 installs these for you.
+numpy>=2.0
+pillow>=11.0
+requests>=2.32
+playwright>=1.50
+faster-whisper>=1.1
+kokoro-onnx>=0.4
+soundfile>=0.12
+tzdata>=2024.1
+# CPU build of PyTorch (used by caption timing). install.ps1 installs it from the CPU index.
+torch>=2.4

@@ -1,0 +1,24 @@
+{
+  "name": "reelcraft-mcp-app",
+  "version": "1.0.0",
+  "description": "ReelCraft MCP Server & Interactive Antigravity MCP App for creating short & long-form animated videos.",
+  "type": "module",
+  "scripts": {
+    "build:ui": "vite build",
+    "build:server": "tsc -p tsconfig.server.json",
+    "build": "npm run build:ui && npm run build:server",
+    "dev": "vite",
+    "start": "node dist/server/server.js"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/ext-apps": "^0.4.0",
+    "@modelcontextprotocol/sdk": "^1.12.0",
+    "zod": "^3.24.2"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "typescript": "^5.7.2",
+    "vite": "^6.0.0",
+    "vite-plugin-singlefile": "^2.0.3"
+  }
+}

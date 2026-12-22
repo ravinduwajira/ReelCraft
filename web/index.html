@@ -1,0 +1,1426 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ReelCraft</title>
+<link rel="icon" href="/icon.png">
+<style>
+@font-face { font-family: 'Inter Tight'; font-weight: 700; src: url(/fonts/inter-tight-latin-700-normal.woff2) format('woff2'); }
+@font-face { font-family: 'Inter Tight'; font-weight: 800; src: url(/fonts/inter-tight-latin-800-normal.woff2) format('woff2'); }
+
+:root {
+  --mat: #1E2942;
+  --mat-line: #314266;
+  --mat-deep: #141C2E;
+  --paper: #F6F5F0;
+  --paper-edge: #E2DFD5;
+  --ink: #141926;
+  --ink-soft: #525B70;
+  --tape: #FF7A3D;
+  --sage: #94A7C8;
+  --danger: #C62828;
+  --display: 'Inter Tight', 'Segoe UI Variable Display', 'Segoe UI', sans-serif;
+  --body: 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
+}
+
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body {
+  font: 15px/1.5 var(--body);
+  color: var(--paper);
+  background-color: var(--mat);
+  background-image:
+    linear-gradient(var(--mat-line) 1px, transparent 1px),
+    linear-gradient(90deg, var(--mat-line) 1px, transparent 1px),
+    linear-gradient(rgba(49,66,102,.48) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(49,66,102,.48) 1px, transparent 1px);
+  background-size: 120px 120px, 120px 120px, 24px 24px, 24px 24px;
+  background-position: -1px -1px;
+  display: grid;
+  grid-template-rows: auto 1fr;
+  overflow: hidden;
+}
+button, input, textarea, select { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--tape); outline-offset: 2px; }
+
+/* ruler along the top edge of the mat */
+header {
+  position: relative;
+  display: flex; align-items: center; gap: 20px;
+  padding: 22px 28px 14px;
+}
+header::before {
+  content: ''; position: absolute; left: 0; right: 0; top: 0; height: 9px;
+  background:
+    repeating-linear-gradient(90deg, var(--sage) 0 1px, transparent 1px 24px),
+    repeating-linear-gradient(90deg, var(--sage) 0 1px, transparent 1px 4.8px);
+  background-size: 100% 9px, 100% 4px;
+  background-repeat: no-repeat;
+  opacity: .55;
+}
+.brand { display: flex; align-items: center; gap: 12px; }
+.brand img { width: 34px; height: 34px; }
+.brand h1 {
+  margin: 0; font: 800 26px/1 var(--display); letter-spacing: -0.03em;
+}
+.where { margin-left: auto; display: flex; align-items: center; gap: 10px; color: var(--sage); font-size: 13.5px; min-width: 0; }
+.where span.path { color: var(--paper); max-width: 46ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; text-align: left; }
+.ghost {
+  background: transparent; border: 1px solid var(--mat-line); border-radius: 6px;
+  padding: 5px 11px; color: var(--paper); cursor: pointer; font-size: 13.5px;
+}
+.ghost:hover { border-color: var(--sage); }
+
+main {
+  display: grid;
+  grid-template-columns: 236px minmax(380px, 1fr) 360px;
+  gap: 24px;
+  padding: 6px 28px 24px;
+  min-height: 0;
+}
+
+/* ---------- style rail ---------- */
+nav { overflow-y: auto; padding-right: 4px; min-height: 0; }
+nav h2 { margin: 14px 0 8px 4px; font: 600 13px/1.3 var(--body); color: var(--sage); }
+nav h2:first-child { margin-top: 0; }
+.style {
+  display: flex; align-items: center; gap: 12px; width: 100%;
+  background: transparent; border: 0; border-radius: 8px;
+  padding: 7px 8px; cursor: pointer; text-align: left; color: var(--paper);
+}
+.style:hover { background: var(--mat-deep); }
+.style svg { flex: none; width: 27px; height: 48px; border-radius: 3px; box-shadow: 0 0 0 1px rgba(0,0,0,.25); }
+.style b { display: block; font: 700 15.5px/1.2 var(--display); letter-spacing: -0.01em; }
+.style small { display: block; color: var(--sage); font-size: 12.5px; }
+.style[aria-current="true"] { background: var(--paper); color: var(--ink); }
+.style[aria-current="true"] small { color: var(--ink-soft); }
+.style[aria-current="true"] svg { box-shadow: 0 0 0 2px var(--tape); }
+
+/* ---------- paper sheet ---------- */
+.sheet {
+  background: var(--paper); color: var(--ink);
+  border-radius: 4px;
+  box-shadow: 0 1px 0 var(--paper-edge), 0 18px 40px -18px rgba(0,0,0,.55);
+  display: grid; grid-template-rows: auto 1fr auto auto; min-height: 0;
+}
+.sheet-head { padding: 26px 32px 6px; }
+.sheet-head h2 { margin: 0 0 6px; font: 800 38px/1.02 var(--display); letter-spacing: -0.035em; }
+.sheet-head p { margin: 0; max-width: 62ch; color: var(--ink-soft); }
+form { overflow-y: auto; padding: 18px 32px 8px; min-height: 0; }
+.field { margin-bottom: 18px; max-width: 560px; }
+.field > label, .field > .lbl { display: block; font-weight: 600; margin-bottom: 5px; }
+.field .help { color: var(--ink-soft); font-size: 13px; margin-top: 4px; }
+.field input[type=text], .field input[type=number], .field textarea {
+  width: 100%; background: #fff; border: 1px solid #C5CEC6; border-radius: 6px;
+  padding: 8px 10px; color: var(--ink);
+}
+.field select {
+  width: 100%; background: #fff; border: 1px solid #C5CEC6; border-radius: 6px; padding: 8px 10px; color: var(--ink);
+}
+.field select:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
+.field textarea { resize: vertical; min-height: 64px; line-height: 1.45; }
+.field input:focus-visible, .field textarea:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; border-color: var(--ink); }
+.row2 { display: grid; grid-template-columns: 1fr 1.3fr; gap: 6px; margin-bottom: 6px; }
+.pairs .row2:first-child { font-size: 12.5px; color: var(--ink-soft); }
+.color { display: flex; gap: 8px; align-items: center; }
+.color input[type=color] { width: 44px; height: 38px; border: 1px solid #C5CEC6; border-radius: 6px; padding: 2px; background: #fff; }
+.color input[type=text] { max-width: 120px; }
+.check { display: flex; align-items: center; gap: 10px; font-weight: 600; cursor: pointer; }
+.check input { width: 18px; height: 18px; accent-color: var(--ink); }
+.split { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; max-width: 560px; }
+.split .field { margin-bottom: 18px; }
+.inline { display: flex; gap: 8px; }
+.inline input { flex: 1; }
+
+.actions {
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  padding: 14px 32px 20px; border-top: 1px dashed #C5CEC6;
+}
+.primary {
+  background: var(--tape); color: var(--ink); border: 0; border-radius: 6px;
+  padding: 11px 20px; font: 700 15.5px/1 var(--display); letter-spacing: -0.005em; cursor: pointer;
+  box-shadow: 0 2px 0 #C9531E;
+}
+.primary:hover { filter: brightness(1.04); }
+.primary:active { transform: translateY(1px); box-shadow: 0 1px 0 #C9531E; }
+.primary:disabled { opacity: .55; cursor: progress; }
+.secondary {
+  background: transparent; border: 1px solid var(--ink); border-radius: 6px; padding: 10px 16px;
+  cursor: pointer; font-weight: 600; color: var(--ink);
+}
+.secondary:disabled { opacity: .45; cursor: progress; }
+.linky { background: none; border: 0; padding: 4px 2px; color: var(--ink-soft); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; margin-left: auto; }
+.linky:hover { color: var(--ink); }
+.note { font-size: 13px; color: var(--ink-soft); max-width: 60ch; margin: 0; }
+.msg { margin: 0; padding: 0 32px; font-size: 13.5px; font-weight: 600; }
+.msg:not(:empty) { padding-top: 10px; }
+.msg.err { color: var(--danger); }
+
+/* ---------- preview ---------- */
+aside { display: grid; grid-template-rows: auto auto 1fr; gap: 14px; min-height: 0; }
+.phone {
+  width: 100%; max-width: 300px; justify-self: center;
+  aspect-ratio: 9 / 16; border-radius: 30px; padding: 10px;
+  background: #0D1322; box-shadow: 0 0 0 1px #34476E, 0 22px 50px -20px rgba(0,0,0,.7);
+}
+.screen {
+  position: relative; width: 100%; height: 100%; border-radius: 21px; overflow: hidden;
+  background: var(--mat-deep); display: grid; place-items: center; text-align: center;
+}
+.screen video, .screen img { width: 100%; height: 100%; object-fit: contain; background: #000; display: block; }
+.screen .empty { padding: 0 26px; color: var(--sage); font-size: 14px; }
+.screen .working { padding: 0 22px; width: 100%; }
+.screen .working b { display: block; font: 700 18px/1.2 var(--display); margin-bottom: 6px; color: var(--paper); }
+.screen .working .line { color: var(--sage); font-size: 12.5px; min-height: 2.6em; overflow: hidden; word-break: break-word; }
+.screen .bar { height: 4px; border-radius: 2px; margin: 14px 0 8px; background:
+  repeating-linear-gradient(90deg, var(--tape) 0 14px, transparent 14px 24px); background-size: 48px 4px;
+  animation: crawl .9s linear infinite; }
+@keyframes crawl { to { background-position: 48px 0; } }
+.screen .failed { padding: 0 22px; color: var(--paper); font-size: 13px; text-align: left; }
+.screen .failed b { display: block; font: 700 18px/1.2 var(--display); margin-bottom: 8px; color: #FFB4AB; }
+.screen .failed pre { white-space: pre-wrap; font-size: 11.5px; color: var(--sage); max-height: 300px; overflow: auto; margin: 0; }
+
+.result { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; min-height: 32px; }
+.contact { width: 100%; border-radius: 4px; display: block; cursor: zoom-in; }
+
+.recent { overflow-y: auto; min-height: 0; }
+.recent h2 { margin: 4px 0 6px; font: 600 13px/1.3 var(--body); color: var(--sage); }
+.recent ul { list-style: none; margin: 0; padding: 0; }
+.recent button {
+  width: 100%; display: flex; justify-content: space-between; gap: 10px; text-align: left;
+  background: none; border: 0; border-top: 1px solid var(--mat-line); padding: 8px 4px; cursor: pointer; color: var(--paper);
+}
+.recent button:hover { background: var(--mat-deep); }
+.recent .when { color: var(--sage); font-size: 12.5px; white-space: nowrap; }
+.recent .what { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.recent .what small { color: var(--sage); margin-left: 6px; }
+.recent p { color: var(--sage); font-size: 13px; margin: 0; }
+
+dialog { border: 0; padding: 0; background: transparent; max-width: 92vw; }
+dialog::backdrop { background: rgba(12,18,32,.82); }
+dialog img { max-width: 92vw; max-height: 88vh; display: block; border-radius: 4px; }
+
+
+/* ---------- channels and weeks ---------- */
+.views { display: flex; gap: 4px; background: var(--mat-deep); border-radius: 8px; padding: 3px; margin-left: 18px; }
+.views button { background: none; border: 0; border-radius: 6px; padding: 6px 14px; color: var(--sage); cursor: pointer; font-weight: 600; font-size: 14px; }
+.views button[aria-pressed="true"] { background: var(--paper); color: var(--ink); }
+.itsw { display: flex; align-items: center; gap: 8px; white-space: nowrap; flex-shrink: 0; }
+.itsw button { display: flex; align-items: center; gap: 8px; background: transparent; border: 1px solid var(--mat-line); border-radius: 999px; padding: 5px 12px 5px 6px; color: var(--sage); font-weight: 600; font-size: 13.5px; cursor: pointer; }
+.itsw button::before { content: ''; width: 26px; height: 14px; border-radius: 999px; background: var(--mat-line); box-shadow: inset 0 0 0 2px var(--mat-line); transition: background .15s; }
+.itsw button[aria-pressed="true"] { color: var(--paper); border-color: var(--tape); }
+.itsw button[aria-pressed="true"]::before { background: linear-gradient(90deg, #1F8A4C 0 33%, #F6F5F0 33% 66%, #C8102E 66%); box-shadow: inset 0 0 0 1px rgba(0,0,0,.25); }
+.itsw select { background: var(--mat-deep); color: var(--paper); border: 1px solid var(--mat-line); border-radius: 6px; padding: 4px 8px; font-size: 13px; }
+.itnote { background: #FFF1E8; border-left: 3px solid var(--tape); padding: 10px 12px; border-radius: 4px; font-size: 13.5px; color: var(--ink); margin: 0 0 16px; }
+body.channels main#make { display: none; }
+body:not(.channels) main#chan { display: none; }
+.chan-item { display: block; width: 100%; text-align: left; background: none; border: 0; border-radius: 8px; padding: 9px 10px; color: var(--paper); cursor: pointer; }
+.chan-item:hover { background: var(--mat-deep); }
+.chan-item b { display: block; font: 700 15.5px/1.2 var(--display); }
+.chan-item small { color: var(--sage); font-size: 12.5px; }
+.chan-item[aria-current="true"] { background: var(--paper); color: var(--ink); }
+.chan-item[aria-current="true"] small { color: var(--ink-soft); }
+.add-chan { margin: 10px 4px; }
+.block { border-top: 1px dashed #C5CEC6; padding-top: 18px; margin-top: 6px; max-width: 760px; }
+.block h3 { margin: 0 0 10px; font: 800 21px/1.1 var(--display); letter-spacing: -0.02em; }
+.weekrow { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; background: #fff; border: 1px solid #C5CEC6;
+  border-radius: 6px; padding: 10px 12px; margin-bottom: 8px; cursor: pointer; color: var(--ink); }
+.weekrow:hover { border-color: var(--ink); }
+.weekrow .dates { font-weight: 700; min-width: 15ch; }
+.weekrow .prog { flex: 1; height: 6px; background: var(--paper-edge); border-radius: 3px; overflow: hidden; }
+.weekrow .prog i { display: block; height: 100%; background: var(--mat); }
+.weekrow .state { font-size: 13px; color: var(--ink-soft); min-width: 18ch; text-align: right; }
+.board { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; max-width: 900px; }
+.post { background: #fff; border: 1px solid #C5CEC6; border-radius: 6px; overflow: hidden; display: flex; flex-direction: column; cursor: pointer; text-align: left; padding: 0; color: var(--ink); }
+.post[aria-current="true"] { outline: 2px solid var(--ink); }
+.post .pic { aspect-ratio: 9/16; background: var(--mat-deep); display: grid; place-items: center; color: var(--sage); font-size: 12px; padding: 8px; text-align: center; }
+.post .pic img { width: 100%; height: 100%; object-fit: cover; }
+.post .meta { padding: 7px 8px 9px; font-size: 12.5px; }
+.post .meta b { display: block; font-size: 12px; color: var(--ink-soft); font-weight: 600; }
+.post .meta span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.tag { display: inline-block; font-size: 11.5px; font-weight: 700; border-radius: 4px; padding: 1px 6px; margin-top: 5px; background: var(--paper-edge); color: var(--ink); }
+.tag.ready { background: #D1EFE3; } .tag.failed { background: #F6D4D1; color: var(--danger); } .tag.making { background: var(--tape); }
+.tag.scheduled { background: var(--mat); color: var(--paper); } .tag.skipped { opacity: .6; }
+.detail { overflow-y: auto; min-height: 0; color: var(--paper); font-size: 13.5px; }
+.detail label { display: block; color: var(--sage); font-size: 12.5px; margin: 10px 0 3px; }
+.detail textarea, .detail input { width: 100%; background: var(--mat-deep); border: 1px solid var(--mat-line); border-radius: 6px; color: var(--paper); padding: 6px 8px; }
+.detail .btns { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+.detail .err { color: #FFB4AB; white-space: pre-wrap; }
+
+@media (max-width: 1180px) {
+  main { grid-template-columns: 200px 1fr 300px; gap: 18px; padding: 6px 18px 18px; }
+  .sheet-head h2 { font-size: 32px; }
+}
+@media (max-width: 900px) {
+  body { overflow: auto; }
+  main { grid-template-columns: 1fr; }
+  nav { display: flex; overflow-x: auto; gap: 4px; }
+  nav h2 { display: none; }
+  .style { flex: none; width: auto; }
+  .style small { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .screen .bar { animation: none; }
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><img src="/icon.png" alt=""><h1>ReelCraft</h1></div>
+  <div class="views" role="group" aria-label="View">
+    <button type="button" id="vMake" aria-pressed="true">Make one video</button>
+    <button type="button" id="vChan" aria-pressed="false">Channels and weeks</button>
+  </div>
+  <div class="itsw"><button type="button" id="itToggle" aria-pressed="false" title="When on, every text, caption, thumbnail and voiceover is in Italian">Italiano</button>
+    <select id="itVoice" aria-label="Italian voice" hidden><option value="im_nicola">Voice: Nicola (male)</option><option value="if_sara">Voice: Sara (female)</option></select></div>
+  <div class="where">Saving to <span class="path" id="outdir" title=""></span>
+    <button class="ghost" id="changeDir" type="button">Change</button>
+    <button class="ghost" id="openDir" type="button">Open folder</button>
+  </div>
+</header>
+
+<main id="make">
+  <nav id="rail" aria-label="Styles"></nav>
+
+  <section class="sheet" aria-live="polite">
+    <div class="sheet-head"><h2 id="title"></h2><p id="desc"></p></div>
+    <form id="form" autocomplete="off" onsubmit="return false"></form>
+    <p class="msg" id="msg"></p>
+    <div class="actions" id="actions"></div>
+  </section>
+
+  <aside>
+    <div class="phone"><div class="screen" id="screen"><p class="empty">Your video shows up here after it renders.</p></div></div>
+    <div class="result" id="result"></div>
+    <div class="recent"><h2>Recent renders</h2><ul id="recent"></ul></div>
+  </aside>
+</main>
+
+<main id="chan">
+  <nav aria-label="Channels"><h2>Your channels</h2><div id="chanList"></div>
+    <button class="ghost add-chan" type="button" id="addChan">Add a channel</button></nav>
+  <section class="sheet" aria-live="polite">
+    <div class="sheet-head"><h2 id="cTitle">Channels</h2><p id="cDesc"></p></div>
+    <form id="cBody" autocomplete="off" onsubmit="return false"></form>
+    <p class="msg" id="cMsg"></p>
+    <div class="actions" id="cActions"></div>
+  </section>
+  <aside>
+    <div class="phone"><div class="screen" id="cScreen"><p class="empty">Pick a post to watch it here.</p></div></div>
+    <div class="detail" id="cDetail"></div>
+  </aside>
+</main>
+
+<dialog id="zoom"><img alt="Contact sheet: six frames with the Instagram safe area in red"></dialog>
+
+<script>
+const $ = s => document.querySelector(s);
+const el = (tag, attrs = {}, ...kids) => {
+  const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === 'class') n.className = v;
+    else if (k.startsWith('on')) n.addEventListener(k.slice(2), v);
+    else if (v !== undefined && v !== null && v !== false) n.setAttribute(k, v === true ? '' : v);
+  }
+  for (const k of kids.flat()) if (k != null) n.append(k.nodeType ? k : document.createTextNode(k));
+  return n;
+};
+const api = async (path, body) => {
+  const r = await fetch(path, body === undefined ? {} : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const j = await r.json();
+  if (!r.ok) throw new Error(j.error || 'Something went wrong');
+  return j;
+};
+const fileUrl = name => '/file?name=' + encodeURIComponent(name) + '&t=' + Date.now();
+
+/* tiny 9:16 swatches that look like each style's output */
+const SW = {
+  'graph': '<rect width="27" height="48" fill="#fff"/><rect x="4" y="6" width="12" height="3" fill="#111"/><path d="M3 40 C11 40 14 38 17 30 S22 16 24 14" fill="none" stroke="#111" stroke-width="1.3"/><circle cx="24" cy="14" r="1.4" fill="#111"/>',
+  'map-route': '<rect width="27" height="48" fill="#F4F5F7"/><path d="M0 12h27M0 26h27M0 38h27M7 0v48M19 0v48" stroke="#DADDE3" stroke-width="2"/><path d="M7 42V26h12V10" fill="none" stroke="#2F7CF6" stroke-width="2.2"/><circle cx="19" cy="9" r="2.6" fill="#E5484D"/>',
+  'breakdown': '<rect width="27" height="48" fill="#16181C"/><g fill="none" stroke-width="1.6"><rect x="6" y="9" width="15" height="5" rx="1.5" stroke="#8FA1B3"/><rect x="6" y="17" width="15" height="5" rx="1.5" stroke="#5C6B7A"/><rect x="6" y="25" width="15" height="5" rx="1.5" stroke="#F08A5D"/><rect x="6" y="33" width="15" height="5" rx="1.5" stroke="#8FA1B3"/></g>',
+  'minimalistic-graphics': '<rect width="27" height="48" fill="#000"/><path d="M3 40h5v-5h5v-5h5v-5h5" fill="none" stroke="#fff" stroke-width=".8"/><circle cx="21" cy="22" r="1.4" fill="#fff"/><circle cx="21" cy="22" r="4" fill="none" stroke="#fff" stroke-width=".5"/>',
+  'dan-koe': '<rect width="27" height="48" fill="#000"/><path d="M13.5 40V31M13.5 31L7 24M13.5 31L20 24M7 24L4 17M7 24L10 17M20 24L17 17M20 24L23 17" fill="none" stroke="#fff" stroke-width=".7"/><g fill="#fff"><circle cx="4" cy="17" r=".9"/><circle cx="10" cy="17" r=".9"/><circle cx="17" cy="17" r=".9"/><circle cx="23" cy="17" r=".9"/></g>',
+  'kurzgesagt': '<rect width="27" height="48" fill="#1B1250"/><circle cx="5" cy="8" r=".6" fill="#fff"/><circle cx="21" cy="5" r=".5" fill="#fff"/><circle cx="23" cy="38" r=".6" fill="#C9B8FF"/><circle cx="13.5" cy="22" r="7.5" fill="#F2A44B"/><path d="M13.5 14.5a7.5 7.5 0 0 0 0 15a5.5 7.5 0 0 1 0-15z" fill="#B0641F"/><rect x="7" y="33" width="13" height="4" rx="2" fill="#FF4F8B"/>',
+  'low-poly': '<rect width="27" height="48" fill="#5C6E8C"/><rect y="30" width="27" height="18" fill="#8D8A80"/><path d="M9 30l2-6h5l2 6z" fill="#C88A4A"/><rect x="11" y="21" width="5" height="4" fill="#C88A4A"/><rect x="5" y="38" width="17" height="2" fill="#FFE14D"/>',
+  'minecraft': '<rect width="27" height="48" fill="#7EC0EE"/><rect y="34" width="27" height="14" fill="#6B4A2B"/><rect y="32" width="27" height="3" fill="#5DA130"/><rect x="7" y="23" width="13" height="9" fill="#B08654"/><path d="M5 23l8.5-6l8.5 6z" fill="#8A4B2A"/><rect x="11" y="26" width="3" height="3" fill="#FFD36B"/>',
+  'stick-figure': '<rect width="27" height="48" fill="#7FD3FF"/><rect y="36" width="27" height="12" fill="#7BD35A"/><circle cx="13.5" cy="17" r="4.5" fill="#fff" stroke="#111" stroke-width="1.2"/><path d="M13.5 21.5v8M13.5 29.5l-3 6M13.5 29.5l3 6M13.5 24l-4 3M13.5 24l4 -3" stroke="#111" stroke-width="1.2" stroke-linecap="round"/>',
+  'zach-d-films': '<rect width="27" height="48" fill="#5DB4F2"/><circle cx="13.5" cy="26" r="9" fill="none" stroke="#E5383B" stroke-width="1.2" opacity=".85"/><circle cx="13.5" cy="26" r="5" fill="none" stroke="#E5383B" stroke-width="1"/><ellipse cx="13.5" cy="26" rx="3" ry="4" fill="#F2C9A0"/><rect x="5" y="40" width="17" height="3" rx="1" fill="#fff"/>',
+  'funny-stick': '<rect width="27" height="48" fill="#ffd84a"/><circle cx="10" cy="20" r="3.2" fill="#fff" stroke="#111" stroke-width=".8"/><path d="M8.6 20.6q1.4 1.4 2.8 0" stroke="#111" stroke-width=".6" fill="none"/><path d="M10 23.2l2.6 4M12.6 27.2l3 1M12.6 27.2l-1 3.6M11 25l-3-1M11 25l2-3" stroke="#111" stroke-width=".9" stroke-linecap="round" fill="none"/><ellipse cx="17" cy="32" rx="3.4" ry="1" fill="#f2c94c" stroke="#111" stroke-width=".5"/><path d="M19 13l1.4-2M21 15l2.2-.6M18 12l-.2-2.2" stroke="#e5383b" stroke-width=".8" stroke-linecap="round"/><rect x="6" y="40" width="15" height="2" fill="#111"/>',
+  'funny-3d': '<rect width="27" height="48" fill="#5DB4F2"/><ellipse cx="13.5" cy="38" rx="9" ry="1.6" fill="#3d8fcf"/><g transform="rotate(-28 13.5 26)"><rect x="10" y="22" width="7" height="10" rx="3" fill="#ff8a3d"/><circle cx="13.5" cy="18.6" r="3.6" fill="#F2C9A0"/><circle cx="12.2" cy="18" r=".7" fill="#111"/><circle cx="15" cy="18" r=".7" fill="#111"/><ellipse cx="13.6" cy="20.4" rx="1" ry=".8" fill="#111"/></g><path d="M3 12l3 2M24 11l-3 2.4M22 30l3 1" stroke="#fff" stroke-width="1" stroke-linecap="round"/><rect x="5" y="42" width="17" height="2.4" rx="1" fill="#fff"/>',
+  'funny-pov': '<rect width="27" height="48" fill="#ffb8c9"/><rect x="3" y="7" width="21" height="4.6" rx="1.2" fill="#fff"/><rect x="5" y="8.6" width="11" height="1.4" fill="#111"/><circle cx="13.5" cy="25" r="6.4" fill="#f6d2a8" stroke="#5a3a22" stroke-width=".7"/><circle cx="11" cy="24" r="1.6" fill="#fff" stroke="#111" stroke-width=".4"/><circle cx="16" cy="24" r="1.6" fill="#fff" stroke="#111" stroke-width=".4"/><circle cx="11" cy="24.3" r=".6" fill="#111"/><circle cx="16" cy="24.3" r=".6" fill="#111"/><path d="M11.5 28.4h4" stroke="#111" stroke-width=".7" stroke-linecap="round"/><path d="M7 19q6.5-5 13 0" stroke="#5a3a22" stroke-width="1.6" fill="none"/><rect x="5" y="40" width="17" height="1.8" fill="#fff"/>',
+  'funny-animals': '<rect width="27" height="48" fill="#a6d98c"/><path d="M8 18l1.6-4 2 3.4M19 18l-1.6-4-2 3.4" fill="#f2a65a" stroke="#6b3e1a" stroke-width=".6"/><ellipse cx="13.5" cy="22" rx="6.4" ry="5.4" fill="#f2a65a" stroke="#6b3e1a" stroke-width=".6"/><path d="M10 21.4q1.2-.8 2.2 0M14.8 21.4q1.2-.8 2.2 0" stroke="#111" stroke-width=".7" fill="none"/><path d="M12.6 24.4l.9.7.9-.7" stroke="#111" stroke-width=".6" fill="none"/><ellipse cx="13.5" cy="33" rx="5" ry="5" fill="#f2a65a" stroke="#6b3e1a" stroke-width=".6"/><path d="M17 9h7v4.4h-4.6l-1.6 1.6v-1.6H17z" fill="#fff" stroke="#111" stroke-width=".5"/><rect x="5" y="42" width="17" height="1.8" fill="#fff"/>',
+  'stick-long': '<rect width="27" height="48" fill="#1d2430"/><rect x="1" y="14" width="25" height="20" fill="#7FD3FF"/><rect x="1" y="28" width="25" height="6" fill="#7BD35A"/><circle cx="8" cy="20" r="2.6" fill="#fff" stroke="#111" stroke-width=".8"/><path d="M8 22.6v4M8 26.6l-1.6 2.6M8 26.6l1.6 2.6M8 24l-2 1.4M8 24l2.4-1.6" stroke="#111" stroke-width=".8" stroke-linecap="round"/><circle cx="18" cy="21" r="2.6" fill="#fff" stroke="#111" stroke-width=".8"/><path d="M18 23.6v3.4M18 27l-1.6 2.4M18 27l1.6 2.4M18 25l-2 -1.4M18 25l2 1.4" stroke="#111" stroke-width=".8" stroke-linecap="round"/><rect x="21" y="16" width="3.5" height="3" rx=".6" fill="#ffd23a" stroke="#111" stroke-width=".5"/><rect x="1" y="14" width="25" height="20" fill="none" stroke="#3c4a5a" stroke-width=".6"/><rect x="7" y="38" width="13" height="1.4" fill="#e9eef5"/><rect x="9" y="40.8" width="9" height="1.1" fill="#8d97a6"/>',
+};
+
+Object.assign(SW, {
+  'story-short': '<rect width="27" height="48" fill="#79b0dc"/><ellipse cx="9" cy="11" rx="7" ry="2.6" fill="#f4f6f8"/><rect y="20" width="27" height="28" fill="#7fbf4f"/><rect y="20" width="27" height="4" fill="#4f8a3a"/><rect x="17" y="21" width="1.4" height="6" fill="#6b4a2a"/><circle cx="17.7" cy="19" r="3.6" fill="#3f7a35"/><path d="M8 36 L12 36 L11.4 27 L8.6 27 Z" fill="#e2a83a"/><circle cx="10" cy="25.4" r="1.9" fill="#f0d0b0"/><path d="M8.2 25 Q10 22.6 11.8 25" fill="#5a3a22"/><rect x="9.6" y="27" width=".9" height="4.5" fill="#c8402c"/><path d="M17 37 q1-3 2.5-3 q1.4 0 1.6 3 Z" fill="#b08458"/><path d="M19.3 34.4 l-.5-3.4 l.8 0 Z M20.2 34.4 l.4-3.4 l.7.2 Z" fill="#b08458"/><rect x="5" y="42" width="17" height="1.6" fill="#ffffff" opacity=".9"/>',
+  'doc-long': '<rect width="27" height="48" fill="#0d0f12"/><rect x="1" y="14" width="25" height="20" fill="#8a7a62"/><path d="M1 34 L1 26 L8 20 L13 25 L18 18 L26 26 L26 34 Z" fill="#5e5242"/><circle cx="20" cy="19" r="2.2" fill="#d9c9a8"/><rect x="1" y="14" width="25" height="3" fill="#000"/><rect x="1" y="31" width="25" height="3" fill="#000"/><rect x="3" y="38" width="1" height="4" fill="#D9A441"/><rect x="5" y="38" width="12" height="1.6" fill="#EDE6D6"/><rect x="5" y="40.6" width="8" height="1.2" fill="#8d877b"/>',
+  'doc-short': '<rect width="27" height="48" fill="#0b1218"/><path d="M4 16 q4 -3 8 -1 q3 2 6 0 l2 4 q-3 3 -1 6 l-4 3 q-4 -2 -7 1 q-3 -3 -4 -6 Z" fill="#26323b" stroke="#4a5a66" stroke-width=".4"/><path d="M12 20 q2 -1 4 0 l1 3 q-2 2 -4 1 Z" fill="#D9A441"/><path d="M7 30 Q12 26 19 31" stroke="#C0503A" stroke-width=".9" fill="none" stroke-dasharray="1.4 1"/><circle cx="19" cy="31" r="1.1" fill="#D9A441"/><rect x="6" y="39" width="15" height="1.6" fill="#EDE6D6"/>',
+  'story-long': '<rect width="27" height="48" fill="#1f2a24"/><rect x="1" y="14" width="25" height="20" fill="#79b0dc"/><ellipse cx="18" cy="18" rx="5" ry="1.8" fill="#f4f6f8"/><rect x="1" y="25" width="25" height="9" fill="#7fbf4f"/><rect x="6" y="21" width="1.2" height="5" fill="#6b4a2a"/><circle cx="6.6" cy="20" r="3" fill="#3f7a35"/><path d="M13 31 L15.4 31 L15 25.6 L13.4 25.6 Z" fill="#e2a83a"/><circle cx="14.2" cy="24.6" r="1.2" fill="#f0d0b0"/><path d="M19 31.4 q.8-2 1.8-2 q1 0 1.2 2 Z" fill="#b08458"/><rect x="1" y="14" width="25" height="20" fill="none" stroke="#3c4a42" stroke-width=".6"/><rect x="8" y="38" width="11" height="1.4" fill="#e9dcc0"/>',
+  'motivation-short': '<defs><radialGradient id="mg1" cx=".5" cy=".46" r=".6"><stop offset="0" stop-color="#c8891f"/><stop offset="1" stop-color="#05070a" stop-opacity="0"/></radialGradient></defs><rect width="27" height="48" fill="#05070a"/><rect width="27" height="48" fill="url(#mg1)" opacity=".8"/><rect x="6" y="18" width="15" height="2.6" fill="#F5F1E8"/><rect x="8" y="22" width="11" height="2.6" fill="#E8B04B"/><rect x="5" y="26" width="17" height="2.6" fill="#F5F1E8"/><circle cx="5" cy="9" r=".5" fill="#f3d28a"/><circle cx="21" cy="38" r=".6" fill="#f3d28a"/><circle cx="18" cy="12" r=".4" fill="#f3d28a"/>',
+  'motivation-stickman': '<rect width="27" height="48" fill="#08080d"/><path d="M0 40h6v-3h5v-3h5v-3h5v-3h6V48H0z" fill="#3a3942"/><rect x="21" y="16" width="4" height="9" fill="#c9a6ff"/><circle cx="10" cy="22" r="1.6" fill="#fff"/><path d="M10 23.6v5M10 28.6l-1.6 3.4M10 28.6l1.8 3M10 25l-2 2M10 25l2 1.6" stroke="#fff" stroke-width=".8" fill="none"/><rect x="5" y="8" width="17" height="2" fill="#F5F1E8"/><rect x="9" y="11" width="9" height="2" fill="#ff9a2e"/>',
+  'motivation-long': '<defs><radialGradient id="mg2" cx=".5" cy=".5" r=".6"><stop offset="0" stop-color="#3d6f9e"/><stop offset="1" stop-color="#05070a" stop-opacity="0"/></radialGradient></defs><rect width="27" height="48" fill="#05070a"/><rect y="13" width="27" height="22" fill="url(#mg2)" opacity=".9"/><rect x="1" y="13" width="25" height="22" fill="none" stroke="#2a3644" stroke-width=".6"/><rect x="9" y="19" width="9" height="1.6" fill="#E8B04B"/><rect x="5" y="23" width="17" height="3" fill="#F5F1E8"/><circle cx="4" cy="30" r=".5" fill="#b9d4ee"/><circle cx="22" cy="16" r=".5" fill="#b9d4ee"/>',
+  'explainroo': '<rect width="27" height="48" fill="#F7F7FB"/><rect x="4" y="12" width="8" height="6" rx="1.5" fill="none" stroke="#3B5BDB" stroke-width="1.1"/><rect x="15" y="22" width="8" height="6" rx="1.5" fill="none" stroke="#3B5BDB" stroke-width="1.1"/><path d="M12 15h3.5v7" fill="none" stroke="#3B5BDB" stroke-width="1"/><path d="M5 37h2M8 35v4M10 33v8M12 35v4M14 36v2M16 34v6M18 36v2M20 35v4M22 37h0" stroke="#14201C" stroke-width="1.1" stroke-linecap="round"/>',
+  'style-sampling': '<rect width="27" height="48" fill="#EDE3D0"/><rect x="3" y="7" width="13" height="16" fill="#C24A3A" transform="rotate(-6 9 15)"/><rect x="11" y="18" width="13" height="15" fill="#2E4A62" transform="rotate(5 17 25)"/><rect x="5" y="36" width="17" height="4" fill="#14201C"/>',
+  'hyperframes': '<rect width="27" height="48" fill="#101418"/><rect x="3" y="30" width="4" height="10" fill="#F4C542"/><rect x="9" y="24" width="4" height="16" fill="#5BC0EB"/><rect x="15" y="18" width="4" height="22" fill="#9BC53D"/><rect x="21" y="11" width="3" height="29" fill="#E55934"/><rect x="3" y="6" width="14" height="2.5" fill="#fff"/>',
+  'manim-composer': '<rect width="27" height="48" fill="#1C1C1C"/><path d="M2 30 C6 18 9 18 13.5 30 S21 42 25 30" fill="none" stroke="#58C4DD" stroke-width="1.2"/><path d="M2 30h23M13.5 14v32" stroke="#888" stroke-width=".5"/><text x="5" y="11" fill="#FFFF00" font-size="6" font-family="serif" font-style="italic">f(x)</text>',
+  'remotion-create': '<rect width="27" height="48" fill="#0B84F3"/><rect x="3" y="30" width="21" height="2.5" rx="1" fill="#fff" opacity=".9"/><rect x="3" y="34" width="13" height="2.5" rx="1" fill="#fff" opacity=".7"/><rect x="8" y="38" width="16" height="2.5" rx="1" fill="#fff" opacity=".5"/><path d="M10 12v11l9-5.5z" fill="#fff"/>',
+});
+
+const NAMES = {
+  label: 'Label', values: 'Values', labels: 'Axis labels', final: 'Final number', prefix: 'Before the number',
+  suffix: 'After the number', decimals: 'Decimal places', dark: 'White line on black',
+  destination: 'Destination', minutes: 'Minutes', distance: 'Distance', unit: 'Unit', places: 'Map labels',
+  accent: 'Accent colour', seed: 'Layout seed', title: 'Title', subtitle: 'Subtitle', time: 'Lock screen time',
+  date: 'Lock screen date', lines: 'Text', steps: 'Steps', light: 'Black on white', depth: 'Branch depth',
+  tag: 'Payoff tag', sign: 'Station sign', prev: 'Previous station', next: 'Next station', snow: 'Snow at the end',
+};
+const HELP = {
+  label: 'A plain noun, like Followers or Monthly revenue.',
+  lines: 'One line of text per row.',
+  unit: 'km or mi.',
+  places: 'Separate names with commas.',
+};
+
+let STYLES = [], current = null, fields = [], polling = null, busy = false;
+let ITALIAN = { on: false, voice: 'im_nicola' };   // the Italiano switch in the top bar
+
+function kindOf(key, v) {
+  if (typeof v === 'boolean') return 'bool';
+  if (typeof v === 'number') return 'num';
+  if (typeof v === 'string') return /^#[0-9a-f]{6}$/i.test(v) ? 'color' : 'text';
+  if (Array.isArray(v)) {
+    if (v.every(Array.isArray)) return 'pairs';
+    if (v.every(x => typeof x === 'number')) return 'nums';
+    return key === 'lines' ? 'lines' : 'csv';
+  }
+  return 'json';
+}
+
+function buildField(key, value, help) {
+  const kind = kindOf(key, value);
+  const id = 'f_' + key;
+  const name = NAMES[key] || key[0].toUpperCase() + key.slice(1);
+  let helpText = HELP[key] || help;
+  if (helpText) helpText = helpText[0].toUpperCase() + helpText.slice(1);
+  let input, read;
+  if (kind === 'bool') {
+    input = el('input', { type: 'checkbox', id });
+    input.checked = value;
+    read = () => input.checked;
+    return { key, read, set: v => input.checked = !!v,
+      node: el('div', { class: 'field' }, el('label', { class: 'check', for: id }, input, name), helpText && el('div', { class: 'help' }, helpText)) };
+  }
+  if (kind === 'num') {
+    input = el('input', { type: 'number', id, step: 'any', value });
+    read = () => input.value === '' ? null : Number(input.value);
+  } else if (kind === 'color') {
+    const pick = el('input', { type: 'color', value, 'aria-label': name + ' picker' });
+    input = el('input', { type: 'text', id, value, maxlength: 7, spellcheck: 'false' });
+    pick.addEventListener('input', () => input.value = pick.value);
+    input.addEventListener('input', () => { if (/^#[0-9a-f]{6}$/i.test(input.value)) pick.value = input.value; });
+    read = () => input.value.trim();
+    const f = { key, read, set: v => { input.value = v; pick.value = v; } };
+    f.node = el('div', { class: 'field' }, el('label', { for: id }, name), el('div', { class: 'color' }, pick, input), helpText && el('div', { class: 'help' }, helpText));
+    return f;
+  } else if (kind === 'lines') {
+    input = el('textarea', { id, rows: Math.max(2, value.length) });
+    input.value = value.join('\n');
+    read = () => input.value.split('\n').map(s => s.trim()).filter(Boolean);
+  } else if (kind === 'csv' || kind === 'nums') {
+    input = el('input', { type: 'text', id, value: value.join(', ') });
+    read = () => {
+      const parts = input.value.split(',').map(s => s.trim());
+      return kind === 'nums' ? parts.filter(Boolean).map(Number) : (key === 'places' ? parts : parts.filter(Boolean));
+    };
+  } else if (kind === 'pairs') {
+    const rows = value.map(pair => pair.map(s => el('input', { type: 'text', value: s, 'aria-label': name })));
+    read = () => rows.map(r => r.map(i => i.value));
+    const set = v => v.forEach((pair, i) => rows[i] && pair.forEach((s, k) => rows[i][k].value = s));
+    return { key, read, set, node: el('div', { class: 'field pairs' }, el('div', { class: 'lbl' }, name),
+      el('div', { class: 'row2' }, el('span', {}, 'Name'), el('span', {}, 'Short note')),
+      rows.map(r => el('div', { class: 'row2' }, r)), helpText && el('div', { class: 'help' }, helpText)) };
+  } else if (kind === 'text') {
+    input = el('input', { type: 'text', id, value });
+    read = () => input.value;
+  } else {
+    input = el('textarea', { id, rows: 4 });
+    input.value = JSON.stringify(value, null, 1);
+    read = () => JSON.parse(input.value);
+  }
+  const set = v => {
+    if (kind === 'lines') input.value = (v || []).join('\n');
+    else if (kind === 'csv' || kind === 'nums') input.value = (v || []).join(', ');
+    else if (kind === 'json') input.value = JSON.stringify(v, null, 1);
+    else input.value = v ?? '';
+  };
+  return { key, read, set, node: el('div', { class: 'field' }, el('label', { for: id }, name), input, helpText && el('div', { class: 'help' }, helpText)) };
+}
+
+function rail() {
+  const nav = $('#rail');
+  nav.innerHTML = '';
+  const group = (title, kind) => {
+    nav.append(el('h2', {}, title));
+    for (const s of STYLES.filter(s => s.kind === kind)) {
+      const b = el('button', { class: 'style', type: 'button', 'aria-current': String(current && current.id === s.id), onclick: () => select(s.id) },
+        el('span', {}), el('span', {}, el('b', {}, s.title), el('small', {}, '/' + (s.skill || s.id))));
+      b.firstChild.outerHTML = `<svg viewBox="0 0 27 48" aria-hidden="true">${SW[s.id] || ''}</svg>`;
+      nav.append(b);
+    }
+  };
+  group('Renders in about a minute', 'quick');
+  group('Reels made with Antigravity', 'engine');
+  if (STYLES.some(s => s.kind === 'funny')) group('Funny videos', 'funny');
+  if (STYLES.some(s => s.kind === 'stick')) group('Stick-figure long videos', 'stick');
+  if (STYLES.some(s => s.kind === 'story')) group('Stories and short films', 'story');
+  if (STYLES.some(s => s.kind === 'doc')) group('Documentaries', 'doc');
+  if (STYLES.some(s => s.kind === 'motivation')) group('Motivation', 'motivation');
+  if (STYLES.some(s => s.kind === 'long')) group('Long videos made with Antigravity', 'long');
+}
+
+const VOICES = [
+  ['am_onyx', 'Deep American male'], ['bm_george', 'British male'], ['am_michael', 'Calm American male'],
+  ['af_heart', 'American female'], ['bf_emma', 'British female'],
+];
+
+// "Give me an idea": asks ReelCraft for a viral-style idea and fills the blanks. `fill` maps idea keys to fields.
+function ideaButton(form, kind, fill, lang, len) {
+  const btn = el('button', { class: 'secondary', type: 'button' }, 'Give me an idea');
+  const why = el('div', { class: 'help' });
+  let ideaFor = null;   // the length the last idea was sized to
+  if (len) len.addEventListener('change', () => {
+    if (ideaFor && ideaFor !== len.selectedOptions[0].textContent) why.textContent = 'You changed the length. Press Another idea for one sized to ' + len.selectedOptions[0].textContent + '.';
+  });
+  btn.addEventListener('click', async () => {
+    btn.disabled = true; const label = btn.textContent; btn.textContent = 'Thinking…'; why.textContent = '';
+    try {
+      const length = len ? len.selectedOptions[0].textContent : '';
+      const r = await api('/api/idea', { kind, lang: lang ? (lang.si() ? 'si' : 'en') : 'en', style: current.title || '', length });
+      ideaFor = length || null;
+      if (r.outline && r.topic) r.topic += '\n\nParts: ' + r.outline;
+      for (const [k, f] of Object.entries(fill)) {
+        if (!f || r[k] === undefined || r[k] === '') continue;
+        if (f.tagName === 'SELECT') { if ([...f.options].some(o => o.value === r[k])) f.value = r[k]; }
+        else f.value = r[k];
+      }
+      why.textContent = r.why || '';
+    } catch (e) { why.textContent = e.message; }
+    finally { btn.disabled = false; btn.textContent = 'Another idea'; }
+  });
+  const box = el('div', { class: 'field idea' }, el('div', { class: 'inline' }, btn), why);
+  const row = len && (len.closest('.split') || len.closest('.field'));
+  if (row) { form.prepend(row); row.after(box); why.textContent = 'Pick the length first: the idea is sized to it.'; }   // length first, then the idea
+  else form.prepend(box);
+  return btn;
+}
+
+// Language: English, or Sinhala with the user's own voiceover (the /sinhala skill). `hide` are the AI-voice fields.
+function langFields(form, hide = []) {
+  const lang = el('select', { id: 'lang' }, el('option', { value: 'en' }, 'English'), el('option', { value: 'si' }, 'සිංහල (Sinhala)'));
+  form.append(el('div', { class: 'field' }, el('label', { for: 'lang' }, 'Language'), lang,
+    el('div', { class: 'help' }, 'Sinhala videos use your own voice. Antigravity writes the Sinhala script (or uses yours), you record it, and the pictures and captions are timed to your recording.')));
+  const vo = el('input', { type: 'text', id: 'sivo', placeholder: 'Optional now: record after Antigravity writes the script' });
+  const row = el('div', { class: 'field' }, el('label', { for: 'sivo' }, 'Your Sinhala voiceover'),
+    el('div', { class: 'inline' }, vo, el('button', { class: 'secondary', type: 'button', onclick: async () => {
+      const r = await api('/api/pick-voiceover', {}); if (r.path) vo.value = r.path; } }, 'Browse')));
+  row.hidden = true; form.append(row);
+  lang.addEventListener('change', () => { const si = lang.value === 'si'; row.hidden = !si; hide.forEach(f => { if (f) f.hidden = si; }); });
+  return {
+    si: () => lang.value === 'si',
+    vo: () => (lang.value === 'si' ? vo.value.trim() : ''),
+    prompt: () => lang.value !== 'si' ? '' :
+      ' Language: Sinhala (සිංහල). Use the /sinhala skill: natural spoken Sinhala with Sri Lankan context; Sinhala on-screen text, captions, thumbnail and publish file. The narration is MY OWN voice, never an AI voice.' +
+      (vo.value.trim() ? ` My recording: ${vo.value.trim()}.` : ' Write the script first, show it to me as a reading script, and wait for my recording.'),
+  };
+}
+
+function stickmanForm(form, actions) {
+  const ta = el('textarea', { id: 'topic', rows: 4, placeholder: 'Discipline beats distraction, laziness, doubt and fear. Or: motivation vs discipline vs obsession over 100 days.' });
+  form.append(el('div', { class: 'field' }, el('label', { for: 'topic' }, 'Theme'), ta,
+    el('div', { class: 'help' }, 'What the hero stands for and what tries to stop them. Antigravity picks the hook, the enemies and the ending line, and shows you the plan first.')));
+  const fmt = el('select', { id: 'fmt' }, [['', 'Let Antigravity choose'], ['climb', 'The climb: stairs to a door of light'],
+    ['race', 'The race: a road to a SUCCESS sign'], ['compare', 'The comparison: figures over 100 days with counters']].map(([v, t]) => el('option', { value: v }, t)));
+  const len = el('select', { id: 'len' }, [['15', '15 seconds'], ['30', '30 seconds'], ['45', '45 seconds']].map(([v, t]) => el('option', { value: v, selected: v === '30' }, t)));
+  const where = el('select', { id: 'where' }, [['shorts', 'YouTube Shorts'], ['reels', 'Instagram Reels'], ['tiktok', 'TikTok']].map(([v, t]) => el('option', { value: v }, t)));
+  form.append(el('div', { class: 'field' }, el('label', { for: 'fmt' }, 'Format'), fmt));
+  form.append(el('div', { class: 'split' },
+    el('div', { class: 'field' }, el('label', { for: 'len' }, 'Length'), len),
+    el('div', { class: 'field' }, el('label', { for: 'where' }, 'For'), where)));
+  const music = el('input', { type: 'text', id: 'music', placeholder: 'Leave empty for music composed for the video' });
+  form.append(el('div', { class: 'field' }, el('label', { for: 'music' }, 'Music (optional)'), music,
+    el('div', { class: 'help' }, 'Only a track you own the rights to. Composed music and the sound effects are copyright-free.')));
+  const L = langFields(form, []);
+  ideaButton(form, 'motivation', { topic: ta }, L, len);
+  form.append(el('p', { class: 'note' }, 'Runs silently in the background right here — watch live progress, safe-area sheet, thumbnail and finished video in the preview on the right.'));
+  actions.append(el('button', { class: 'primary', type: 'button', onclick: async () => {
+    const topic = ta.value.trim().replace(/\s*\n\s*/g, ' ');
+    if (!topic) { ta.focus(); return note('Write a theme first.', true); }
+    let text = `Stickman parable short (the stickman section of the skill) for ${where.selectedOptions[0].textContent}, about ${len.value} seconds`
+      + (fmt.value ? `, format: ${fmt.value}` : '') + `. Theme: ${topic}.`;
+    if (L.si()) text += ' All on-screen text in natural Sinhala for Sri Lankan viewers. No narration unless I give a voiceover file.';
+    if (music.value.trim()) text += ` Music: use my file ${music.value.trim()}.`;
+    text += ' No watermark. Save the finished MP4 in this folder.';
+    try { await runAntigravityJob(current.id, text, L.si() ? L.vo() : ''); }
+    catch (e) { note(e.message, true); }
+  } }, 'Start with Antigravity'));
+}
+
+function motivationForm(form, actions) {
+  const isShort = current.id === 'motivation-short';
+  const ta = el('textarea', { id: 'topic', rows: 5, placeholder: isShort
+    ? 'Discipline beats motivation. Or paste your own script.'
+    : 'Why the quiet years matter: chapters on boredom, discipline, failure and the comeback. Or paste your own script.' });
+  form.append(el('div', { class: 'field' }, el('label', { for: 'topic' }, 'Theme or script'), ta,
+    el('div', { class: 'help' }, 'A theme like discipline, failure or stoic calm, or your own words. Quotes with a name on them are only used if they’re real.')));
+
+  const len = isShort
+    ? el('select', { id: 'len' }, [['15', '15 seconds'], ['30', '30 seconds'], ['45', '45 seconds'], ['60', '60 seconds']].map(([v, t]) => el('option', { value: v, selected: v === '30' }, t)))
+    : el('select', { id: 'len' }, ['3', '5', '8', '10', '15', '20'].map(m => el('option', { value: m, selected: m === '5' }, m + ' minutes')));
+  const where = isShort
+    ? el('select', { id: 'where' }, [['reels', 'Instagram Reels'], ['shorts', 'YouTube Shorts'], ['tiktok', 'TikTok']].map(([v, t]) => el('option', { value: v }, t)))
+    : null;
+  form.append(el('div', { class: 'split' },
+    el('div', { class: 'field' }, el('label', { for: 'len' }, 'Length'), len),
+    where ? el('div', { class: 'field' }, el('label', { for: 'where' }, 'For'), where) : el('div')));
+
+  const voice = el('select', { id: 'voice' }, VOICES.map(([v, t]) => el('option', { value: v }, t)));
+  form.append(el('div', { class: 'field' }, el('label', { for: 'voice' }, 'Voice'), voice,
+    el('div', { class: 'help' }, 'Made free on this computer. Or choose your own recording below.')));
+  const voiceField = form.lastChild;
+
+  const fileRow = (id, label, ph) => {
+    const inp = el('input', { type: 'text', id, placeholder: ph });
+    form.append(el('div', { class: 'field' }, el('label', { for: id }, label),
+      el('div', { class: 'inline' }, inp, el('button', { class: 'secondary', type: 'button', onclick: async () => {
+        const r = await api('/api/pick-voiceover', {}); if (r.path) inp.value = r.path; } }, 'Browse'))));
+    return inp;
+  };
+  const music = fileRow('music', 'Music (optional)', 'Leave empty for the built-in calm music');
+  const vo = fileRow('vo', 'Your own voiceover (optional)', 'Leave empty to use the voice above');
+  const L = langFields(form, [voiceField, form.lastChild]);
+  ideaButton(form, 'motivation', { topic: ta }, L, len);
+
+  form.append(el('p', { class: 'note' }, isShort
+    ? 'Runs silently in the background right here — writes the script, generates offline neural voiceover, renders the reel and plays it in the preview on the right.'
+    : 'Runs silently in the background right here — builds the multi-act script, offline voiceover, scenes, thumbnail and final 16:9 MP4 right into your output folder.'));
+
+  actions.append(el('button', { class: 'primary', type: 'button', onclick: async () => {
+    const topic = ta.value.trim().replace(/\s*\n\s*/g, ' ');
+    if (!topic) { ta.focus(); return note('Write a theme or script first.', true); }
+    let text = isShort
+      ? `Short motivation reel for ${where.selectedOptions[0].textContent} (--size ${where.value}), about ${len.value} seconds. Theme or script: ${topic}`
+      : `Long motivation video, 16:9 for YouTube, about ${len.value} minutes, in chapters. Theme or script: ${topic}`;
+    text += L.si() ? L.prompt() : ` Voice: ${voice.value}.`;
+    if (music.value.trim()) text += ` Music: use my file ${music.value.trim()}.`;
+    text += ' No watermark. Save the finished MP4 in this folder.';
+    try { await runAntigravityJob(current.id, text, L.si() ? L.vo() : vo.value); }
+    catch (e) { note(e.message, true); }
+  } }, 'Start with Antigravity'));
+}
+
+function docForm(form, actions) {
+  const isShort = current.id === 'doc-short';
+  const ta = el('textarea', { id: 'topic', rows: 5, placeholder: isShort
+    ? 'The 13 minutes that almost ended Apollo 11'
+    : 'Why did the Titanic sink? Or: the race to the Moon, the fall of Rome, the eruption of Krakatoa.' });
+  form.append(el('div', { class: 'field' }, el('label', { for: 'topic' }, 'Topic or question'), ta,
+    el('div', { class: 'help' }, 'A question makes a better film than a subject. Paste notes or sources you want used; Antigravity researches the rest and lists every source.')));
+
+  const len = isShort
+    ? el('select', { id: 'len' }, [['45', '45 seconds'], ['60', '60 seconds']].map(([v, t]) => el('option', { value: v, selected: v === '60' }, t)))
+    : el('select', { id: 'len' }, ['5', '8', '10', '12', '15', '20', '25'].map(m => el('option', { value: m, selected: m === '10' }, m + ' minutes')));
+  const tone = el('select', { id: 'tone' }, [['classic history documentary', 'Classic history'], ['true crime, cold and tense', 'True crime'],
+    ['science and space, full of wonder', 'Science and space'], ['nature documentary, calm', 'Nature'], ['video essay, thoughtful', 'Video essay']].map(([v, t]) => el('option', { value: v }, t)));
+  form.append(el('div', { class: 'split' },
+    el('div', { class: 'field' }, el('label', { for: 'len' }, 'Length'), len),
+    el('div', { class: 'field' }, el('label', { for: 'tone' }, 'Tone'), tone)));
+
+  const narr = el('select', { id: 'narr' }, [['bm_george', 'Calm British male'], ['bm_lewis', 'Deep British male'], ['am_michael', 'Warm American male'],
+    ['am_onyx', 'Deep American male'], ['bf_emma', 'British female'], ['af_heart', 'Warm American female']].map(([v, t]) => el('option', { value: v }, t)));
+  form.append(el('div', { class: 'field' }, el('label', { for: 'narr' }, 'Narrator'), narr,
+    el('div', { class: 'help' }, 'Made free on this computer. Photos and footage are public domain only (NASA, Library of Congress, museums), so the video is safe to monetise.')));
+  const DL = langFields(form, [form.lastChild]);
+
+  const thumb = el('input', { type: 'text', id: 'dthumb', placeholder: 'Optional: 2 to 5 words, like THE NIGHT IT SANK' });
+  form.append(el('div', { class: 'field' }, el('label', { for: 'dthumb' }, 'Thumbnail text'), thumb));
+  ideaButton(form, 'doc', { topic: ta, thumb, tone }, DL, len);
+
+  form.append(el('p', { class: 'note' }, isShort
+    ? 'Runs silently in the background right here — scripts, voices, animates, and saves the finished 9:16 documentary teaser + thumbnail into your output folder.'
+    : 'Runs silently in the background right here — builds a full multi-act 8+ minute documentary script, offline neural narration, animated scenes, and viral thumbnail in your output folder.'));
+
+  actions.append(el('button', { class: 'primary', type: 'button', onclick: async () => {
+    const topic = ta.value.trim().replace(/\s*\n\s*/g, ' ');
+    if (!topic) { ta.focus(); return note('Write a topic or a question first.', true); }
+    let text = isShort
+      ? `Documentary short, vertical 9:16 for Shorts and Reels, about ${len.value} seconds.`
+      : `Long documentary for YouTube, 16:9, about ${len.value} minutes, in chapters.`;
+    text += ` Tone: ${tone.value}.` + (DL.si() ? DL.prompt() : ` Narrator voice: ${narr.value}.`) + ` Topic: ${topic}`;
+    if (thumb.value.trim()) text += ` Thumbnail text: ${thumb.value.trim()}.`;
+    text += ' Public-domain pictures only. No watermark. Save the finished MP4, thumbnail and publish file in this folder.';
+    try { await runAntigravityJob(current.id, text, DL.vo()); }
+    catch (e) { note(e.message, true); }
+  } }, 'Start with Antigravity'));
+}
+
+function storyForm(form, actions) {
+  const isShort = current.id === 'story-short';
+  const ta = el('textarea', { id: 'topic', rows: 6, placeholder: isShort
+    ? 'A shy hedgehog wants to join the forest race, but everyone says he is too slow. Or paste your own story.'
+    : 'A girl and an old tortoise travel to the standing stone before winter. Or paste your own story or screenplay.' });
+  form.append(el('div', { class: 'field' }, el('label', { for: 'topic' }, 'Story'), ta,
+    el('div', { class: 'help' }, 'An idea, a fable with a moral, or your own written story. Characters can be people or animals: hare, fox, owl, tortoise, mouse, deer and more.')));
+
+  const len = isShort
+    ? el('select', { id: 'len' }, [['30', '30 seconds'], ['45', '45 seconds'], ['60', '60 seconds'], ['90', '90 seconds']].map(([v, t]) => el('option', { value: v, selected: v === '60' }, t)))
+    : el('select', { id: 'len' }, ['2', '3', '5', '8', '10', '15'].map(m => el('option', { value: m, selected: m === '3' }, m + ' minutes')));
+  const who = el('select', { id: 'who' }, [['kids', 'Kids'], ['everyone', 'Everyone'], ['grown-ups', 'Grown-ups']].map(([v, t]) => el('option', { value: v }, t)));
+  form.append(el('div', { class: 'split' },
+    el('div', { class: 'field' }, el('label', { for: 'len' }, 'Length'), len),
+    el('div', { class: 'field' }, el('label', { for: 'who' }, 'For'), who)));
+
+  const narr = el('select', { id: 'narr' }, [['af_heart', 'Warm female storyteller'], ['bm_george', 'Wise British male'],
+    ['am_onyx', 'Deep American male'], ['bf_emma', 'Gentle British female'], ['none', 'No narrator, only characters']].map(([v, t]) => el('option', { value: v }, t)));
+  form.append(el('div', { class: 'field' }, el('label', { for: 'narr' }, 'Narrator'), narr,
+    el('div', { class: 'help' }, 'Every voice is made free on this computer. Antigravity picks a voice for each character.')));
+  const SL = langFields(form, [form.lastChild]);
+
+  const moral = el('input', { type: 'text', id: 'moral', placeholder: 'Optional: slow and steady wins the race' });
+  form.append(el('div', { class: 'field' }, el('label', { for: 'moral' }, 'Moral or last line'), moral));
+  ideaButton(form, 'story', { topic: ta, moral, who }, SL, len);
+
+  form.append(el('p', { class: 'note' }, isShort
+    ? 'Runs silently in the background right here — scripts, voices, animates and plays the finished short story right in the preview on the right.'
+    : 'Runs silently in the background right here — scripts, voices, animates and saves the finished animated short film and thumbnail into your output folder.'));
+
+  actions.append(el('button', { class: 'primary', type: 'button', onclick: async () => {
+    const story = ta.value.trim().replace(/\s*\n\s*/g, ' ');
+    if (!story) { ta.focus(); return note('Write a story or an idea first.', true); }
+    let text = isShort
+      ? `Short story reel, vertical 9:16 (1080x1920), about ${len.value} seconds.`
+      : `Long animated short film, 16:9 (1920x1080), about ${len.value} minutes, in scenes.`;
+    text += ` For ${who.value}. Story: ${story}`;
+    text += SL.si() ? SL.prompt() + ' I voice the lines myself: give me the lines in film order to record.' : narr.value === 'none' ? ' No narrator, only character voices.' : ` Narrator voice (kokoro.json): ${narr.value}.`;
+    if (moral.value.trim()) text += ` Moral or last line: ${moral.value.trim()}.`;
+    text += ' No watermark. Save the finished MP4 in this folder.';
+    try { await runAntigravityJob(current.id, text, SL.vo()); }
+    catch (e) { note(e.message, true); }
+  } }, 'Start with Antigravity'));
+}
+
+const SERIES = ['Collage Explainer', 'Finance Explainer', 'Animated Science Explainer', '3D Brand Explainer', '3D True Crime'];
+const PLACEHOLDER = {
+  'explainroo': 'How does a solar panel turn sunlight into electricity?',
+  'style-sampling': 'The rise and fall of Blockbuster',
+  'hyperframes': 'A 5-minute history of the internet, with maps and timelines',
+  'manim-composer': 'Why does the Fourier transform work?',
+  'remotion-create': 'Our year in review: 12 months of numbers and highlights',
+};
+
+function stickFigureForm(form, actions) {
+  const isLong = current.id === 'stick-long';
+  const ta = el('textarea', { id: 'topic', rows: 4, placeholder: isLong
+    ? 'Why did people in the Middle Ages think the Earth was flat? (They mostly didn’t.)'
+    : 'Why did pirates wear eye patches?' });
+  form.append(el('div', { class: 'field' }, el('label', { for: 'topic' }, isLong ? 'What’s the video about?' : 'What’s the reel about?'), ta,
+    el('div', { class: 'help' }, isLong
+      ? 'A question, a topic or a rough script. Paste notes or facts you want used. Antigravity checks the facts and does not make up numbers.'
+      : 'A question or a “what if”. Antigravity writes the script, then voices and animates it.')));
+  const len = isLong
+    ? el('select', { id: 'len' }, ['3', '5', '8', '10', '12', '15'].map(m => el('option', { value: m, selected: m === '8' }, m + ' minutes')))
+    : el('select', { id: 'len' }, [['30', '30 seconds'], ['40', '40 seconds'], ['45', '45 seconds']].map(([v, t]) => el('option', { value: v, selected: v === '40' }, t)));
+  const voice = el('select', { id: 'voice' }, [['am_michael', 'Calm American male'], ['am_adam', 'Lively American male'],
+    ['bm_george', 'British male'], ['af_heart', 'American female'], ['bf_emma', 'British female']].map(([v, t]) => el('option', { value: v }, t)));
+  const voiceField = el('div', { class: 'field' }, el('label', { for: 'voice' }, 'Voice'), voice);
+  form.append(el('div', { class: 'split' }, el('div', { class: 'field' }, el('label', { for: 'len' }, 'Length'), len), voiceField));
+  const vo = el('input', { type: 'text', id: 'vo', placeholder: 'Leave empty for the free voice above' });
+  const voField = el('div', { class: 'field' }, el('label', { for: 'vo' }, 'Your own voiceover (optional)'),
+    el('div', { class: 'inline' }, vo, el('button', { class: 'secondary', type: 'button', onclick: async () => {
+      const r = await api('/api/pick-voiceover', {}); if (r.path) vo.value = r.path; } }, 'Browse')));
+  form.append(voField);
+  const SL = langFields(form, [voiceField, voField]);
+  ideaButton(form, 'long', { topic: ta }, SL, len);
+  form.append(el('p', { class: 'note' }, isLong
+    ? 'Runs silently in the background right here — writes the chapters, makes the offline voiceover, animates the scenes and saves the finished 16:9 MP4 and thumbnail in your output folder. A long video can take a while; you can leave it running.'
+    : 'Runs silently in the background right here — writes the script, makes the voiceover, times the shots to it and plays the finished reel in the preview on the right.'));
+  actions.append(el('button', { class: 'primary', type: 'button', onclick: async () => {
+    const topic = ta.value.trim().replace(/\s*\n\s*/g, ' ');
+    if (!topic) { ta.focus(); return note('Write what the video is about first.', true); }
+    let text = isLong
+      ? `Long 16:9 YouTube explainer (1920x1080), about ${len.value} minutes, in chapters: follow the skill's "Long videos (16:9, YouTube)" section, including its drawn 16:9 thumbnail (big host with one emotion, one hero prop, 2 to 4 words; never a frame grab).`
+      : `Vertical 9:16 reel (1080x1920), about ${len.value} seconds.`;
+    text += ` Topic: ${topic}`;
+    if (SL.si()) text += SL.prompt();
+    else if (!vo.value.trim()) text += ` Free Kokoro voice: ${voice.value}.`;
+    text += ' No watermark.';
+    try { await runAntigravityJob(current.id, text, SL.si() ? SL.vo() : vo.value); }
+    catch (e) { note(e.message, true); }
+  } }, 'Start with Antigravity'));
+}
+
+// Funny shorts: the same comedy craft for every style, plus what each style is asked to do.
+const FUNNY_FORMATS = ['POV / relatable', 'expectation vs reality', 'escalation: it keeps getting worse', 'fail with a twist ending', 'one clueless character', 'loop ending'];
+const COMEDY = ' Comedy rules: open on the situation already happening in the first second (no title card, no intro), one clear premise, escalate in threes, hold a short silent beat before the punchline, land the punchline in the last 2 to 3 seconds, and if you can, end so it loops back into the start. Big readable faces and reactions, cartoon timing (anticipation, impact, hold), cartoon sound effects (boing, whoosh, smack, pop, slide whistle) made in code or CC0 only, and composed playful music under it. Captions on the spoken words. Keep faces, captions and the punchline out of the app buttons (top 12%, bottom 25%, right 16%). Playful, never mean: no real people, brands or franchise characters.';
+const FUNNY = {
+  'funny-stick': { skill: 'stick-figure', voice: true, ph: 'A guy tries to look cool leaning on a wall at a party. The wall is a door.',
+    ask: s => `Stick-figure COMEDY SKIT, vertical 9:16 reel (1080x1920), about ${s} seconds. Not an explainer: a funny skit in the stick-figure style, with physical comedy, squash and stretch, and exaggerated faces.` },
+  'funny-3d': { skill: 'zach-d-films', voice: true, ph: 'What if you sneezed with the force of a jet engine in a library?',
+    ask: s => `FUNNY absurd "what if" short, 9:16, about ${s} seconds. Play the silly question straight, then let it go wrong: slow-motion slapstick, a chain reaction that escalates, and a twist ending. Cartoon impacts, nobody really hurt.` },
+  'funny-pov': { skill: 'short-story', voice: false, ph: 'POV: you said "I’ll start studying in 5 minutes" three hours ago.',
+    ask: s => `COMEDY SKIT reel, vertical 9:16 (1080x1920), about ${s} seconds: a relatable "POV:" / "me when…" moment acted by cartoon characters. Put the POV line on screen in the first second. Snappy lines, a silent reaction shot before the punchline. No narrator unless the joke needs one; Antigravity picks a funny voice for each character.` },
+  'funny-animals': { skill: 'short-story', voice: false, ph: 'A dramatic cat acts like it is dying because its food bowl is only half full.',
+    ask: s => `TALKING ANIMAL COMEDY reel, vertical 9:16 (1080x1920), about ${s} seconds. The animals talk like people with big opinions (a dramatic cat, a clueless dog, a sarcastic crow…). Snappy dialogue, perfect comic timing, a punchline that makes people rewatch. No narrator; Antigravity picks a funny voice for each animal.` },
+};
+
+function funnyForm(form, actions) {
+  const F = FUNNY[current.id];
+  const ta = el('textarea', { id: 'topic', rows: 4, placeholder: F.ph });
+  form.append(el('div', { class: 'field' }, el('label', { for: 'topic' }, 'The joke'), ta,
+    el('div', { class: 'help' }, 'The situation and how it goes wrong, or your own script. Antigravity writes the skit, then voices and animates it.')));
+  const punch = el('input', { type: 'text', id: 'punch', placeholder: 'Optional: the last line or final gag' });
+  form.append(el('div', { class: 'field' }, el('label', { for: 'punch' }, 'Punchline'), punch));
+  const fmt = el('select', { id: 'fmt' }, [['', 'Let Antigravity choose'], ...FUNNY_FORMATS.map(f => [f, f[0].toUpperCase() + f.slice(1)])].map(([v, t]) => el('option', { value: v }, t)));
+  form.append(el('div', { class: 'field' }, el('label', { for: 'fmt' }, 'Joke format'), fmt,
+    el('div', { class: 'help' }, 'The shapes that get shared most. A loop ending makes people watch twice, which the apps reward.')));
+  const len = el('select', { id: 'len' }, [['15', '15 seconds'], ['20', '20 seconds'], ['30', '30 seconds'], ['45', '45 seconds'], ['60', '60 seconds']].map(([v, t]) => el('option', { value: v, selected: v === '30' }, t)));
+  const where = el('select', { id: 'where' }, [['shorts', 'YouTube Shorts'], ['reels', 'Facebook and Instagram Reels'], ['tiktok', 'TikTok']].map(([v, t]) => el('option', { value: v }, t)));
+  form.append(el('div', { class: 'split' },
+    el('div', { class: 'field' }, el('label', { for: 'len' }, 'Length'), len),
+    el('div', { class: 'field' }, el('label', { for: 'where' }, 'For'), where)));
+  let voice = null, voiceField = null;
+  if (F.voice) {
+    voice = el('select', { id: 'voice' }, [['am_adam', 'Lively American male'], ['am_michael', 'Calm American male'], ['af_heart', 'American female'],
+      ['bm_george', 'British male'], ['bf_emma', 'British female']].map(([v, t]) => el('option', { value: v }, t)));
+    voiceField = el('div', { class: 'field' }, el('label', { for: 'voice' }, 'Voice'), voice, el('div', { class: 'help' }, 'Made free on this computer, or use your own recording below.'));
+    form.append(voiceField);
+  }
+  const vo = el('input', { type: 'text', id: 'vo', placeholder: 'Optional: your own recording' });
+  const voField = el('div', { class: 'field' }, el('label', { for: 'vo' }, 'Your own voiceover (optional)'),
+    el('div', { class: 'inline' }, vo, el('button', { class: 'secondary', type: 'button', onclick: async () => {
+      const r = await api('/api/pick-voiceover', {}); if (r.path) vo.value = r.path; } }, 'Browse')));
+  form.append(voField);
+  const L = langFields(form, [voiceField, voField]);
+  ideaButton(form, 'funny', { topic: ta, punchline: punch, format: fmt }, L, len);
+  form.append(el('p', { class: 'note' }, 'Runs silently in the background right here — writes the skit, voices and animates it, and plays the finished video with its thumbnail in the preview on the right.'));
+  actions.append(el('button', { class: 'primary', type: 'button', onclick: async () => {
+    const joke = ta.value.trim().replace(/\s*\n\s*/g, ' ');
+    if (!joke) { ta.focus(); return note('Write the joke first, or press Give me an idea.', true); }
+    let text = F.ask(len.value) + ` For ${where.selectedOptions[0].textContent}. The skit: ${joke}`;
+    if (fmt.value) text += ` Joke format: ${fmt.value}.`;
+    if (punch.value.trim()) text += ` Punchline: ${punch.value.trim().replace(/[.!?]*$/, m => m || '.')}`;
+    text += COMEDY;
+    if (L.si()) text += L.prompt() + ' Sinhala humour that Sri Lankans find funny, not a translated English joke.';
+    else if (voice && !vo.value.trim()) text += ` Free Kokoro voice: ${voice.value}.`;
+    text += ' No watermark. Save the finished MP4 in this folder.';
+    try { await runAntigravityJob(current.id, text, L.si() ? L.vo() : vo.value); }
+    catch (e) { note(e.message, true); }
+  } }, 'Start with Antigravity'));
+}
+
+function longForm(form, actions) {
+  const id = current.id;
+  const ta = el('textarea', { id: 'topic', rows: 4, placeholder: PLACEHOLDER[id] || '' });
+  form.append(el('div', { class: 'field' }, el('label', { for: 'topic' }, 'What’s the video about?'), ta,
+    el('div', { class: 'help' }, 'A topic, a question or a rough script. Paste notes or facts you want used; Antigravity won’t make up numbers.')));
+  const len = el('select', { id: 'len' }, ['1', '3', '5', '8', '10', '15', '20'].map(m => el('option', { value: m, selected: m === '5' }, m + (m === '1' ? ' minute' : ' minutes'))));
+  const shape = el('select', { id: 'shape' },
+    el('option', { value: '16:9 landscape for YouTube' }, 'Landscape 16:9, for YouTube'),
+    el('option', { value: '9:16 vertical for Shorts, Reels and TikTok' }, 'Vertical 9:16, for Shorts and Reels'),
+    el('option', { value: '1:1 square' }, 'Square 1:1'));
+  form.append(el('div', { class: 'split' },
+    el('div', { class: 'field' }, el('label', { for: 'len' }, 'Length'), len),
+    el('div', { class: 'field' }, el('label', { for: 'shape' }, 'Shape'), shape)));
+
+  let series = null;
+  if (id === 'style-sampling') {
+    series = el('select', { id: 'series' }, SERIES.map(s => el('option', { value: s }, s)));
+    form.append(el('div', { class: 'field' }, el('label', { for: 'series' }, 'Style'), series));
+  }
+
+  const vo = el('input', { type: 'text', id: 'vo', placeholder: 'Leave empty for a free generated voice' });
+  form.append(el('div', { class: 'field' }, el('label', { for: 'vo' }, 'Your voiceover (optional)'),
+    el('div', { class: 'inline' }, vo, el('button', { class: 'secondary', type: 'button', onclick: async () => {
+      const r = await api('/api/pick-voiceover', {}); if (r.path) vo.value = r.path; } }, 'Browse'))));
+  ideaButton(form, 'long', { topic: ta }, null, len);
+
+  form.append(el('p', { class: 'note' }, 'Runs silently in the background right here — writes the multi-act script, generates offline neural voiceover, animates every scene and saves the finished MP4 and thumbnail in your output folder.'));
+
+  actions.append(el('button', { class: 'primary', type: 'button', onclick: async () => {
+    const topic = ta.value.trim();
+    if (!topic) { ta.focus(); return note('Write what the video is about first.', true); }
+    const m = Number(len.value);
+    let text = `${topic.replace(/\s*\n\s*/g, ' ')} Length: about ${m} minute${m === 1 ? '' : 's'}. Shape: ${shape.value}.`;
+    if (series) text += ` Style: ${series.value}.`;
+    if (m >= 3) text += ' Because it is long, plan it as a list of scenes first, then build, check and render the scenes one at a time, and join them into one MP4 with the narration at the end.';
+    text += ' Save the finished MP4 in this folder. Use only free, local tools unless I say otherwise. No watermark of any kind: turn off every watermark, logo or credit text the tool adds by default (for explainroo, set "watermark": false in video.json and render with --no-watermark).';
+    try { await runAntigravityJob(id, text, vo.value); }
+    catch (e) { note(e.message, true); }
+  } }, 'Start with Antigravity'));
+}
+
+function select(id, spec) {
+  selectForm(id, spec);
+  italianForm();
+}
+
+// Italiano on: say so on the form and hide the language and English voice pickers (the server makes it all Italian).
+function italianForm() {
+  if (!ITALIAN.on || !current) return;
+  const form = $('#form');
+  const voice = ITALIAN.voice === 'if_sara' ? 'Sara' : 'Nicola';
+  form.prepend(el('p', { class: 'itnote' }, current.kind === 'quick'
+    ? 'Italiano is on. This style draws the words you type, so write the labels and thumbnail text below in Italian.'
+    : `Italiano is on: the script, on-screen text, captions, thumbnail and voiceover of this video will all be in Italian (voice: ${voice}). You can write the topic in English or Italian. To use your own Italian recording, add it as the voiceover.`));
+  if (current.kind === 'quick') return;
+  for (const id of ['lang', 'sivo', 'voice', 'narr']) {
+    const f = form.querySelector('#' + id);
+    if (f) (f.closest('.field') || f).hidden = true;
+  }
+}
+
+function applyItalian() {
+  const b = $('#itToggle'); b.setAttribute('aria-pressed', String(ITALIAN.on)); b.textContent = ITALIAN.on ? 'Italiano: on' : 'Italiano';
+  $('#itVoice').hidden = !ITALIAN.on; $('#itVoice').value = ITALIAN.voice;
+}
+
+function selectForm(id, spec) {
+  current = STYLES.find(s => s.id === id);
+  rail();
+  $('#title').textContent = current.title;
+  $('#desc').textContent = current.description;
+  $('#msg').textContent = ''; $('#msg').className = 'msg';
+  const form = $('#form');
+  form.innerHTML = '';
+  const actions = $('#actions');
+  actions.innerHTML = '';
+  fields = [];
+
+  if (current.kind === 'quick') {
+    const ex = { ...current.example, ...(spec || {}) };
+    const nameF = buildField('name', spec && spec.__name || 'my-' + current.id.split('-')[0], null);
+    nameF.node.querySelector('label').textContent = 'File name';
+    nameF.node.append(el('div', { class: 'help' }, 'Saved as this name plus .' + current.id + '.mp4'));
+    form.append(nameF.node);
+    fields.push(nameF);
+    const keys = Object.keys(current.example);
+    for (const k of keys) {
+      const f = buildField(k, ex[k], current.help[k]);
+      fields.push(f); form.append(f.node);
+    }
+    const hold = buildField('hold', '', null);
+    hold.node.querySelector('label').textContent = 'Extra seconds at the end';
+    hold.node.querySelector('input').type = 'number';
+    hold.node.querySelector('input').min = 0;
+    hold.node.querySelector('input').placeholder = 'Optional';
+    if (spec && spec.hold) hold.set(spec.hold);
+    hold.read = () => { const v = hold.node.querySelector('input').value; return v === '' ? null : Number(v); };
+    fields.push(hold); form.append(hold.node);
+
+    const isTall = !['map-route'].includes(current.id);
+    const plat = el('select', { id: 'plat' }, [['reels', 'Instagram Reels'], ['shorts', 'YouTube Shorts'], ['tiktok', 'TikTok'],
+      ['youtube', 'YouTube'], ['none', 'Don’t finish']].map(([v, t]) => el('option', { value: v }, t)));
+    const mus = el('select', { id: 'mus' }, [['', 'No music'], ['triumph', 'Triumphant'], ['wonder', 'Wonder'], ['tension', 'Tension'],
+      ['night', 'Calm night'], ['playful', 'Playful'], ['tender', 'Tender'], ['mystery', 'Mystery'], ['sad', 'Sad'], ['chase', 'Chase']]
+      .map(([v, t]) => el('option', { value: v }, t)));
+    const thumb = el('input', { type: 'text', id: 'thumbtext', placeholder: 'Optional: 2 to 5 words for the thumbnail' });
+    form.append(el('div', { class: 'split' },
+      el('div', { class: 'field' }, el('label', { for: 'plat' }, 'Finish for'), plat),
+      el('div', { class: 'field' }, el('label', { for: 'mus' }, 'Music'), mus)));
+    form.append(el('div', { class: 'field' }, el('label', { for: 'thumbtext' }, 'Thumbnail text'), thumb,
+      el('div', { class: 'help' }, 'Finishing sets the loudness for the app, adds a film look, checks the safe area and makes a thumbnail. Music is composed for the video, so it’s copyright-free.')));
+    finishOpts = () => ({ for: plat.value, music: mus.value, thumb: thumb.value.trim() });
+
+    actions.append(
+      el('button', { class: 'primary', type: 'button', id: 'go', onclick: () => render() }, 'Render video'),
+      el('button', { class: 'secondary', type: 'button', id: 'peek', onclick: () => render(2.5) }, 'Preview one frame'),
+      el('button', { class: 'linky', type: 'button', onclick: () => askClaude() }, 'Describe it to Antigravity instead'),
+    );
+  } else if (current.kind === 'story') {
+    storyForm(form, actions);
+  } else if (current.kind === 'doc') {
+    docForm(form, actions);
+  } else if (current.kind === 'motivation') {
+    if (current.id === 'motivation-stickman') stickmanForm(form, actions); else
+    motivationForm(form, actions);
+  } else if (current.kind === 'stick') {
+    stickFigureForm(form, actions);
+  } else if (current.kind === 'funny') {
+    funnyForm(form, actions);
+  } else if (current.kind === 'long') {
+    longForm(form, actions);
+  } else {
+    const ta = el('textarea', { id: 'topic', rows: 4, placeholder: current.id === 'stick-figure' ? 'Why did pirates wear eye patches?' : 'Could ancient armour stop an arrow?' });
+    form.append(el('div', { class: 'field' }, el('label', { for: 'topic' }, 'What’s the reel about?'), ta,
+      el('div', { class: 'help' }, 'A question or topic. Antigravity writes the script with you before anything renders.')));
+    ideaButton(form, 'long', { topic: ta });
+    const vo = el('input', { type: 'text', id: 'vo', placeholder: 'Leave empty for a free generated voice' });
+    form.append(el('div', { class: 'field' }, el('label', { for: 'vo' }, 'Your voiceover (optional)'),
+      el('div', { class: 'inline' }, vo, el('button', { class: 'secondary', type: 'button', onclick: async () => {
+        const r = await api('/api/pick-voiceover', {}); if (r.path) vo.value = r.path; } }, 'Browse'))));
+    form.append(el('p', { class: 'note' }, 'Runs silently in the background right here — writes the script, generates offline voiceover, animates the reel and plays it right in the preview on the right.'));
+    actions.append(el('button', { class: 'primary', type: 'button', onclick: async () => {
+      if (!ta.value.trim()) { ta.focus(); return note('Write what the reel is about first.', true); }
+      try { await runAntigravityJob(current.id, ta.value, vo.value); }
+      catch (e) { note(e.message, true); }
+    } }, 'Start with Antigravity'));
+  }
+}
+
+let finishOpts = () => null;
+
+function note(text, err) { const m = $('#msg'); m.textContent = text; m.className = 'msg' + (err ? ' err' : ''); }
+
+function collect() {
+  const spec = {};
+  let name = 'reel';
+  for (const f of fields) {
+    const v = f.read();
+    if (f.key === 'name') { name = v; continue; }
+    if (f.key === 'hold') { if (v) spec.hold = v; continue; }
+    if (v === null || v === undefined) continue;
+    spec[f.key] = v;
+  }
+  return { name, spec };
+}
+
+async function runAntigravityJob(skill, prompt, voiceover = '') {
+  if (busy) return note('Another video is already rendering.', true);
+  note('Building silently in the background…');
+  setBusy(true);
+  const started = Date.now();
+  const line = el('div', { class: 'line' }, 'Starting silent Antigravity pipeline…');
+  const clock = el('b', {}, 'Creating video');
+  screen(el('div', { class: 'working' }, clock, el('div', { class: 'bar' }), line));
+  $('#result').innerHTML = '';
+  let job;
+  try { job = await api('/api/antigravity', { skill, prompt, voiceover }); }
+  catch (e) { setBusy(false); return failed(e.message); }
+  clearInterval(polling);
+  polling = setInterval(async () => {
+    const j = await api('/api/job/' + job.id).catch(() => null);
+    if (!j) return;
+    const secs = Math.round((Date.now() - started) / 1000);
+    clock.textContent = 'Creating video ' + secs + ' s';
+    const last = (j.log || []).slice(-1)[0];
+    if (last) line.textContent = last;
+    if (j.state === 'running' || j.state === 'finishing') return;
+    clearInterval(polling); setBusy(false);
+    if (j.state === 'failed') return failed((j.log || []).slice(-12).join('\n'));
+    if (j.video) { show(j.video, j.sheet, j.thumb); note('Rendered in ' + j.seconds + ' s — saved to your output folder.'); loadRecent(); }
+  }, 800);
+}
+
+async function askClaude() {
+  const { spec } = collect();
+  const words = (spec.lines || []).join(' / ') || spec.label || spec.destination || spec.title || '';
+  const prompt = window.prompt('Describe the video to build silently in the background:', words);
+  if (!prompt) return;
+  try { await runAntigravityJob(current.id, prompt, ''); }
+  catch (e) { note(e.message, true); }
+}
+
+function screen(...nodes) { const s = $('#screen'); s.innerHTML = ''; s.append(...nodes); }
+
+async function render(snap) {
+  if (busy) return;
+  let payload;
+  try { payload = collect(); } catch (e) { return note('One of the fields isn’t valid: ' + e.message, true); }
+  note('');
+  setBusy(true);
+  const started = Date.now();
+  const line = el('div', { class: 'line' }, 'Starting…');
+  const clock = el('b', {}, snap ? 'Drawing a frame' : 'Rendering');
+  screen(el('div', { class: 'working' }, clock, el('div', { class: 'bar' }), line));
+  $('#result').innerHTML = '';
+  let job;
+  try { job = await api('/api/render', { skill: current.id, spec: payload.spec, name: payload.name, snap: snap ?? null, finish: snap ? null : finishOpts() }); }
+  catch (e) { setBusy(false); return failed(e.message); }
+  clearInterval(polling);
+  polling = setInterval(async () => {
+    const j = await api('/api/job/' + job.id).catch(() => null);
+    if (!j) return;
+    const secs = Math.round((Date.now() - started) / 1000);
+    clock.textContent = (snap ? 'Drawing a frame' : j.state === 'finishing' ? 'Finishing' : 'Rendering') + ' ' + secs + ' s';
+    const last = j.log.filter(l => !/telemetry/i.test(l)).slice(-1)[0];
+    if (last) line.textContent = last;
+    if (j.state === 'running' || j.state === 'finishing') return;
+    clearInterval(polling); setBusy(false);
+    if (j.state === 'failed') return failed(j.log.slice(-12).join('\n'));
+    if (j.frame) { screen(el('img', { src: fileUrl(j.frame), alt: 'Preview frame at 2.5 seconds' })); note('That’s the frame at 2.5 seconds. Render the video when it looks right.'); }
+    if (j.video) { show(j.video, j.sheet, j.thumb); note('Rendered in ' + j.seconds + ' s.' + (j.report && /WARNINGS/.test(j.report) ? ' The check found something: ' + j.report.split('WARNINGS')[1].trim().split(String.fromCharCode(10))[0].replace(/^- /, '') : '')); loadRecent(); }
+  }, 800);
+}
+
+function failed(text) {
+  screen(el('div', { class: 'failed' }, el('b', {}, 'Render stopped'), el('pre', {}, text || 'No details were printed.')));
+  note('The render stopped. The details are on the preview; fix the field it names and try again.', true);
+}
+
+function setBusy(b) {
+  busy = b;
+  for (const id of ['#go', '#peek']) { const n = $(id); if (n) n.disabled = b; }
+  const go = $('#go'); if (go) go.textContent = b ? 'Rendering…' : 'Render video';
+}
+
+function show(video, sheet, thumb) {
+  screen(el('video', { src: fileUrl(video), autoplay: true, loop: true, muted: true, playsinline: true, controls: true }));
+  const r = $('#result');
+  r.innerHTML = '';
+  r.append(el('button', { class: 'ghost', type: 'button', onclick: () => api('/api/reveal', { name: video }) }, 'Show in folder'));
+  if (sheet) {
+    r.append(el('button', { class: 'ghost', type: 'button', onclick: () => {
+      const d = $('#zoom'); d.querySelector('img').src = fileUrl(sheet); d.showModal(); } }, 'Check safe area'));
+  }
+  if (thumb) {
+    r.append(el('button', { class: 'ghost', type: 'button', onclick: () => {
+      const d = $('#zoom'); d.querySelector('img').src = fileUrl(thumb); d.showModal(); } }, 'Thumbnail'));
+  }
+}
+
+function ago(t) {
+  const s = Date.now() / 1000 - t;
+  if (s < 60) return 'just now';
+  if (s < 3600) return Math.round(s / 60) + ' min ago';
+  if (s < 86400) return Math.round(s / 3600) + ' h ago';
+  return new Date(t * 1000).toLocaleDateString();
+}
+
+async function loadRecent() {
+  const { items } = await api('/api/recent');
+  const ul = $('#recent');
+  ul.innerHTML = '';
+  if (!items.length) { ul.append(el('p', {}, 'Nothing rendered yet. Pick a style and press Render video.')); return; }
+  for (const it of items) {
+    const st = STYLES.find(s => s.id === it.skill);
+    ul.append(el('li', {}, el('button', { type: 'button', onclick: () => {
+      if (st && st.kind === 'quick') select(st.id, it.spec ? { ...it.spec, __name: it.name } : undefined);
+      show(it.video, it.sheet, it.thumb);
+    } }, el('span', { class: 'what' }, it.name, el('small', {}, st ? st.title : it.skill)), el('span', { class: 'when' }, ago(it.mtime)))));
+  }
+}
+
+/* ---------- channels and weeks ---------- */
+let CH = { channels: [], types: [], weeks: [] }, curChan = null, curWeek = null, curPost = null, chanPoll = null;
+const relOf = (w, file) => w.rel + '/' + file;
+const statusText = { idea: 'Idea', queued: 'Waiting', making: 'Being made', ready: 'Ready', failed: 'Failed', skipped: 'Left out' };
+
+function cNote(text, err) { const m = $('#cMsg'); m.textContent = text; m.className = 'msg' + (err ? ' err' : ''); }
+
+function setView(chan) {
+  document.body.classList.toggle('channels', chan);
+  $('#vMake').setAttribute('aria-pressed', String(!chan));
+  $('#vChan').setAttribute('aria-pressed', String(chan));
+  clearInterval(chanPoll);
+  if (chan) { loadChannels().then(() => { if (!curChan && CH.channels[0]) openChannel(CH.channels[0].id); else if (!curChan) channelForm(); }); chanPoll = setInterval(refreshWeeks, 3000); }
+}
+
+async function loadChannels() {
+  CH = await api('/api/channels');
+  const list = $('#chanList'); list.innerHTML = '';
+  if (!CH.channels.length) list.append(el('p', { class: 'note', style: 'color:var(--sage);padding:0 6px' }, 'No channels yet.'));
+  for (const c of CH.channels) {
+    const t = CH.types.find(t => t.id === c.type);
+    list.append(el('button', { class: 'chan-item', type: 'button', 'aria-current': String(curChan === c.id), onclick: () => openChannel(c.id) },
+      el('b', {}, c.name), el('small', {}, (t ? t.title : c.type) + ' · ' + c.per_day + ' a day')));
+  }
+}
+
+let lost = 0;
+async function refreshWeeks() {
+  let fresh = null;
+  try { fresh = await api('/api/channels'); lost = 0; } catch (e) { lost++; }
+  if (lost >= 2) { cNote('ReelCraft’s background engine has stopped, so nothing is being made. Close this window and open ReelCraft again: it carries on where it stopped.', true); return; }
+  if (!fresh) return;
+  if (/background engine/.test($('#cMsg').textContent)) cNote('');
+  CH = fresh;
+  if (!curChan) return;
+  const typing = document.activeElement && ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName);
+  if (typing) return;
+  if (curWeek) weekBoard(curWeek, true); else channelHome(true);
+}
+
+function weeksOf(cid) { return CH.weeks.filter(w => w.channel.id === cid); }
+
+function openChannel(id) { curChan = id; curWeek = null; curPost = null; loadChannels(); channelHome(); }
+
+function channelForm(c) {
+  c = c || { name: '', type: 'motivation-stickman', niche: '', lang: 'en', yt_name: '', fb_name: '', per_day: 2, review: true, translate: true, youtube: true, facebook: true };
+  $('#cTitle').textContent = c.id ? 'Channel settings' : 'Add a channel';
+  $('#cDesc').textContent = 'One channel is one YouTube channel and one Facebook Page or creator profile that post one type of video.';
+  const f = $('#cBody'); f.innerHTML = ''; const a = $('#cActions'); a.innerHTML = ''; cNote('');
+  const inp = (id, label, v, help, ph) => { const i = el('input', { type: 'text', id, value: v || '', placeholder: ph || '' });
+    f.append(el('div', { class: 'field' }, el('label', { for: id }, label), i, help && el('div', { class: 'help' }, help))); return i; };
+  const name = inp('cn', 'Name in ReelCraft', c.name, null, 'Stickman Daily');
+  const type = el('select', { id: 'ct' }, CH.types.map(t => el('option', { value: t.id, selected: t.id === c.type }, t.title)));
+  f.append(el('div', { class: 'field' }, el('label', { for: 'ct' }, 'Video type'), type,
+    el('div', { class: 'help' }, 'Every type is made as a vertical short of up to 60 seconds, so it works as a YouTube Short and a Facebook Reel.')));
+  const niche = el('textarea', { id: 'cni', rows: 2, placeholder: 'Discipline and self-improvement for young men. Or: forgotten history mysteries.' }); niche.value = c.niche || '';
+  f.append(el('div', { class: 'field' }, el('label', { for: 'cni' }, 'What the channel is about'), niche,
+    el('div', { class: 'help' }, 'Antigravity keeps every week’s ideas inside this topic and never repeats an earlier video.')));
+  const cLang = c.id ? (c.lang || 'en') : (ITALIAN.on ? 'it' : 'en');
+  const lang = el('select', { id: 'cl' }, el('option', { value: 'en', selected: cLang === 'en' }, 'English (USA and Europe)'), el('option', { value: 'it', selected: cLang === 'it' }, 'Italiano (Italia)'), el('option', { value: 'si', selected: cLang === 'si' }, 'සිංහල (Sri Lanka)'));
+  const per = el('select', { id: 'cp' }, [1, 2, 3].map(n => el('option', { value: n, selected: n === Number(c.per_day) }, n + ' a day')));
+  f.append(el('div', { class: 'split' }, el('div', { class: 'field' }, el('label', { for: 'cl' }, 'Language'), lang),
+    el('div', { class: 'field' }, el('label', { for: 'cp' }, 'Usually post'), per)));
+  const langHelp = el('div', { class: 'help', style: 'margin:-10px 0 16px;max-width:560px' }, 'Sinhala channels have no narration (your own voice can’t be recorded automatically), so pick a type with music and on-screen words, like Stickman motivation.');
+  f.append(langHelp);
+  const SI_HELP = langHelp.textContent;
+  const langNote = () => {
+    langHelp.hidden = lang.value === 'en';
+    langHelp.textContent = lang.value === 'it'
+      ? 'Italian channels: ideas, titles, descriptions, tags, captions, thumbnails and the voiceover are all in Italian (free voice, picked next to the Italiano switch at the top), and posts go out at Italian times.'
+      : SI_HELP;
+  };
+  lang.addEventListener('change', langNote); langNote();
+  const yt = inp('cy', 'Exact YouTube channel name', c.yt_name, 'Optional now. The upload agent asks for it the first time and saves it here, then checks it every week so nothing goes to the wrong channel.');
+  const fb = inp('cf', 'Exact Facebook Page or profile name (as it shows on facebook.com)', c.fb_name);
+  const chk = (id, label, v, help) => { const i = el('input', { type: 'checkbox', id }); i.checked = v !== false;
+    f.append(el('div', { class: 'field' }, el('label', { class: 'check', for: id }, i, label), help && el('div', { class: 'help' }, help))); return i; };
+  const doYt = chk('cdy', 'Post to YouTube Shorts', c.youtube);
+  const doFb = chk('cdf', 'Post to Facebook Reels', c.facebook);
+  const tr = chk('ctr', 'Translated titles for Europe', c.translate, 'German, French, Spanish and Portuguese titles. YouTube shows each viewer the one in their language.');
+  const rev = chk('crv', 'Review before upload', c.review, 'On: you watch the week and press Approve and upload. Off: the upload agent opens as soon as the week is made.');
+  a.append(el('button', { class: 'primary', type: 'button', onclick: async () => {
+    try {
+      const saved = await api('/api/channel', { id: c.id, name: name.value.trim(), type: type.value, niche: niche.value.trim(), lang: lang.value,
+        yt_name: yt.value.trim(), fb_name: fb.value.trim(), per_day: Number(per.value), review: rev.checked, translate: tr.checked,
+        youtube: doYt.checked, facebook: doFb.checked });
+      curChan = saved.id; await loadChannels(); channelHome();
+    } catch (e) { cNote(e.message, true); }
+  } }, c.id ? 'Save' : 'Add channel'));
+  if (c.id) {
+    a.append(el('button', { class: 'secondary', type: 'button', onclick: () => channelHome() }, 'Back'));
+    a.append(el('button', { class: 'linky', type: 'button', onclick: async () => {
+      if (!confirm('Remove "' + c.name + '" from ReelCraft? Its made videos stay in the folder.')) return;
+      await api('/api/channel/delete', { id: c.id }); curChan = null; await loadChannels();
+      CH.channels[0] ? openChannel(CH.channels[0].id) : channelForm(); } }, 'Remove channel'));
+  }
+}
+
+const mmss = s => { s = Math.max(0, Math.round(s)); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60;
+  return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0'); };
+const now = () => Date.now() / 1000;
+
+function weekState(w) {
+  const st = w.state || 'making';
+  const ps = w.posts.filter(p => p.status !== 'skipped');
+  const ready = ps.filter(p => p.status === 'ready').length;
+  const failed = ps.filter(p => p.status === 'failed').length;
+  const sched = ps.filter(p => p.status === 'ready' && ['scheduled', 'off'].includes(p.yt.status) && ['scheduled', 'off'].includes(p.fb.status)).length;
+  const making = st === 'making' && ps.some(p => ['queued', 'making'].includes(p.status));
+  let text, done = 0;
+  if (st === 'planning') text = 'Planning the ideas…';
+  else if (st === 'plan_failed') text = 'Planning failed';
+  else if (st === 'ideas') text = `${ps.length} ideas waiting for your approval`;
+  else if (making && w.paused) { text = `Paused: ${ready} of ${ps.length} made`; done = ready / ps.length; }
+  else if (making) { text = `Making videos: ${ready} of ${ps.length} done`; done = ready / ps.length; }
+  else if (ps.length && sched === ps.length) { text = 'All scheduled'; done = 1; }
+  else if (w.agent_started) { text = `Upload agent opened: ${sched} of ${ps.length} scheduled`; done = sched / (ps.length || 1); }
+  else { text = w.review ? 'Videos ready for your review' : 'Videos ready'; done = ps.length ? ready / ps.length : 0; }
+  if (failed && !['planning', 'ideas', 'plan_failed'].includes(st)) text += ` · ${failed} failed`;
+  return { st, text, done, making, ready, total: ps.length };
+}
+
+function fmtDates(w) {
+  const d = new Date(w.start + 'T12:00:00'); const e = new Date(d); e.setDate(d.getDate() + 6);
+  const o = { month: 'short', day: 'numeric' };
+  return d.toLocaleDateString('en-US', o) + ' to ' + e.toLocaleDateString('en-US', o);
+}
+
+function channelHome(quiet) {
+  const c = CH.channels.find(x => x.id === curChan); if (!c) return channelForm();
+  const t = CH.types.find(t => t.id === c.type);
+  $('#cTitle').textContent = c.name;
+  $('#cDesc').textContent = (t ? t.title : c.type) + ' · ' + (c.lang === 'si' ? 'Sinhala' : c.lang === 'it' ? 'Italian, for Italy' : 'English, for the USA and Europe') + ' · '
+    + [c.youtube !== false && 'YouTube', c.facebook !== false && 'Facebook'].filter(Boolean).join(' and ');
+  const f = $('#cBody'); const a = $('#cActions');
+  if (!quiet) {
+    f.innerHTML = ''; a.innerHTML = ''; cNote('');
+    $('#cScreen').innerHTML = '<p class="empty">Pick a post to watch it here.</p>'; $('#cDetail').innerHTML = '';
+    const start = el('input', { type: 'date', id: 'ws', value: CH.next_monday });
+    const per = el('select', { id: 'wp' }, [1, 2, 3].map(n => el('option', { value: n, selected: n === Number(c.per_day) }, n + ' a day')));
+    const model = el('select', { id: 'wm' }, el('option', { value: 'flash' }, 'Flash: fast, uses less Antigravity quota'), el('option', { value: 'pro' }, 'Pro: best quality, uses more quota'));
+    f.append(el('div', { class: 'block', style: 'border:0;padding-top:0' }, el('h3', {}, 'Make a week'),
+      el('div', { class: 'split' }, el('div', { class: 'field' }, el('label', { for: 'ws' }, 'Week starts'), start),
+        el('div', { class: 'field' }, el('label', { for: 'wp' }, 'Videos a day'), per)),
+      el('div', { class: 'field' }, el('label', { for: 'wm' }, 'Antigravity model'), model),
+      el('p', { class: 'note' }, 'First Antigravity writes the week’s ideas with titles, descriptions, tags and captions for a US and European audience. You read them, change or replace any, then approve. Only then are the videos made, one after another in the background. Posting times are in US Eastern: noon and 7 PM on weekdays, 10 AM and 7 PM at weekends.'),
+    ));
+    a.append(el('button', { class: 'primary', type: 'button', onclick: async e => {
+      const b = e.currentTarget; b.disabled = true;
+      try { const w = await api('/api/week', { channel: c.id, start: start.value, per_day: Number(per.value), model: model.value });
+        CH = await api('/api/channels'); openWeek(CH.weeks.find(x => x.channel.id === c.id && x.start === w.start)); }
+      catch (err) { cNote(err.message, true); b.disabled = false; }
+    } }, 'Plan a week'));
+    a.append(el('button', { class: 'secondary', type: 'button', onclick: () => channelForm(c) }, 'Channel settings'));
+    f.append(el('div', { class: 'block', id: 'wlist' }));
+  }
+  const box = $('#wlist'); if (!box) return; box.innerHTML = ''; box.append(el('h3', {}, 'Weeks'));
+  const ws = weeksOf(c.id);
+  if (!ws.length) box.append(el('p', { class: 'note' }, 'No weeks yet. Plan one above.'));
+  for (const w of ws) {
+    const st = weekState(w);
+    box.append(el('button', { class: 'weekrow', type: 'button', onclick: () => openWeek(w) }, el('span', { class: 'dates' }, fmtDates(w)),
+      el('span', { class: 'prog' }, el('i', { style: `width:${Math.round(st.done * 100)}%` })), el('span', { class: 'state' }, st.text)));
+  }
+}
+
+function openWeek(w) { if (!w) return; cNote(''); curWeek = w.path; curPost = null; weekBoard(w.path); }
+
+const call = async (path, body, msg) => { try { const r = await api(path, body); CH = await api('/api/channels'); if (msg) cNote(msg); return r; } catch (e) { cNote(e.message, true); } };
+
+function deleteWeekBtn(w, label) {
+  return el('button', { class: 'linky', type: 'button', style: 'color:var(--danger)', onclick: async () => {
+    const st = weekState(w);
+    if (!confirm(`Delete the week of ${fmtDates(w)}?` + (st.ready ? ` Its ${st.ready} made videos are deleted too.` : '') + (st.making ? ' The video being made now is stopped.' : '') + ' This can’t be undone. Posts already scheduled on YouTube or Facebook stay there.')) return;
+    await call('/api/week/delete', { sheet: w.path }); curWeek = null; channelHome();
+  } }, label || 'Delete week');
+}
+
+function weekBoard(path, quiet) {
+  const w = CH.weeks.find(x => x.path === path); if (!w) { curWeek = null; return channelHome(); }
+  const st = weekState(w);
+  $('#cTitle').textContent = 'Week of ' + fmtDates(w);
+  $('#cDesc').textContent = w.channel.name + ' · ' + st.text;
+  const f = $('#cBody'); f.innerHTML = '';
+  const a = $('#cActions'); a.innerHTML = '';
+  const back = el('button', { class: 'secondary', type: 'button', onclick: () => { curWeek = null; channelHome(); } }, 'All weeks');
+
+  if (st.st === 'planning') {
+    const secs = now() - (w.created || now());
+    f.append(el('div', { class: 'block', style: 'border:0;padding-top:0' }, el('h3', {}, 'Antigravity is planning the week'),
+      el('p', {}, `Writing ${w.per_day * 7} ideas with titles, descriptions, tags and captions. ${mmss(secs)} so far; this usually takes under a minute.`),
+      el('div', { class: 'bar', style: 'height:4px;border-radius:2px;background:repeating-linear-gradient(90deg,var(--ink) 0 14px,transparent 14px 24px);background-size:48px 4px;animation:crawl .9s linear infinite;max-width:420px' })));
+    a.append(back, deleteWeekBtn(w, 'Cancel and delete'));
+    return;
+  }
+  if (st.st === 'plan_failed') {
+    f.append(el('div', { class: 'block', style: 'border:0;padding-top:0' }, el('h3', {}, 'Planning failed'), el('p', { class: 'msg err', style: 'padding:0' }, w.error || 'No reason was given.')));
+    a.append(el('button', { class: 'primary', type: 'button', onclick: async () => { cNote('Planning again…'); call('/api/week/replan', { sheet: w.path }, ''); setTimeout(refreshWeeks, 400); } }, 'Plan again'), back, deleteWeekBtn(w));
+    return;
+  }
+
+  if (st.st === 'making' && st.making) {
+    const m = CH.making && CH.making.sheet === w.path ? CH.making : null;
+    const p = m && w.posts.find(p => p.id === m.post);
+    const n = w.posts.filter(p => p.status !== 'skipped').findIndex(x => p && x.id === p.id) + 1;
+    const panel = el('div', { class: 'block', style: 'border:0;padding-top:0;margin-bottom:14px' });
+    if (w.paused) panel.append(el('h3', {}, 'Paused'), el('p', {}, `${st.ready} of ${st.total} videos made. Resume to carry on with the next one.`));
+    else if (p) panel.append(el('h3', {}, `Making video ${n} of ${st.total}`),
+      el('p', { style: 'margin:0 0 4px;font-weight:600' }, p.title),
+      el('p', { style: 'margin:0;color:var(--ink-soft)' }, `${m.step}`),
+      el('p', { class: 'note', style: 'margin-top:4px' }, `${mmss(now() - (m.started || now()))} on this video` + (m.stage ? ' · ' + m.stage : '') + ' · usually 5 to 15 minutes each'));
+    else if (w.posts.some(x => x.status === 'queued' && x.limit_until > now())) {
+      const t = Math.max(...w.posts.filter(x => x.limit_until).map(x => x.limit_until));
+      panel.append(el('h3', {}, 'Waiting for Antigravity quota'),
+        el('p', { class: 'note' }, `Antigravity's usage limit was reached, so no video failed: they wait in line. ReelCraft carries on by itself at ${new Date(t * 1000).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}. Keep ReelCraft open.`)); }
+    else panel.append(el('h3', {}, 'Waiting to start'), el('p', { class: 'note' }, 'Another week’s video is being made first. This week starts when it’s done.'));
+    panel.append(el('div', { class: 'weekrow', style: 'cursor:default;margin-top:10px' }, el('span', { class: 'dates' }, `${st.ready} of ${st.total} made`),
+      el('span', { class: 'prog' }, el('i', { style: `width:${Math.round(st.done * 100)}%` }))));
+    f.append(panel);
+  }
+  if (st.st === 'ideas') f.append(el('p', { class: 'note', style: 'margin:0 0 14px' }, 'Read the ideas. Click one to change its title, brief or caption, ask for a new idea, or leave it out. Nothing is made until you approve.'));
+
+  const board = el('div', { class: 'board' });
+  for (const p of w.posts) {
+    const pic = el('div', { class: 'pic' });
+    if (p.status === 'ready' && p.thumb) pic.append(el('img', { src: fileUrl(relOf(w, p.id + '/thumb.jpg')), alt: '' }));
+    else if (p.status === 'idea') pic.append(el('span', { style: 'color:var(--paper);font-size:12.5px;line-height:1.35' }, p.thumb_text || ''));
+    else pic.append(statusText[p.status] || p.status);
+    const sched = [p.yt.status === 'scheduled' && 'YouTube', p.fb.status === 'scheduled' && 'Facebook'].filter(Boolean);
+    const label = sched.length ? 'Scheduled: ' + sched.join(', ') : p.status === 'idea' ? 'Idea' : (w.paused && p.status === 'queued' ? 'Paused' : p.waiting && p.status === 'queued' ? (p.limit_until ? 'Waiting for Antigravity quota' : 'No internet, will retry') : statusText[p.status] || p.status);
+    board.append(el('button', { class: 'post', type: 'button', 'aria-current': String(curPost === p.id), onclick: () => { curPost = p.id; weekBoard(path, true); postDetail(w, p); } },
+      pic, el('div', { class: 'meta' }, el('b', {}, p.et_label), el('span', {}, p.title),
+        el('i', { class: 'tag ' + (sched.length ? 'scheduled' : p.status) }, label))));
+  }
+  f.append(board);
+
+  if (st.st === 'ideas') {
+    const n = w.posts.filter(p => p.status === 'idea').length;
+    a.append(el('button', { class: 'primary', type: 'button', disabled: !n, onclick: async () => {
+      if (!confirm(`Approve ${n} ideas and start making the videos? They are made one after another in the background.`)) return;
+      await call('/api/week/approve', { sheet: w.path }, 'Approved. The first video is being made.'); weekBoard(w.path);
+    } }, `Approve ${n} ideas and make videos`));
+    a.append(el('button', { class: 'secondary', type: 'button', onclick: async () => {
+      if (!confirm('Throw these ideas away and plan the whole week again?')) return;
+      call('/api/week/replan', { sheet: w.path }); setTimeout(refreshWeeks, 400); } }, 'Plan all again'));
+  } else {
+    if (st.making) a.append(el('button', { class: 'secondary', type: 'button', onclick: async () => {
+      if (!w.paused && !confirm('Pause this week? The video being made now is stopped and started again from the beginning when you resume.')) return;
+      await call('/api/week/pause', { sheet: w.path, paused: !w.paused }, w.paused ? 'Resumed.' : 'Paused.'); weekBoard(w.path, true);
+    } }, w.paused ? 'Resume' : 'Pause'));
+    const nFailed = w.posts.filter(p => p.status === 'failed').length;
+    if (nFailed) a.append(el('button', { class: 'secondary', type: 'button', onclick: async () => {
+      if (!confirm(`Make the ${nFailed} failed videos again? They are made one after another in the background.`)) return;
+      await call('/api/week/redo-failed', { sheet: w.path }, `${nFailed} videos will be made again.`); weekBoard(w.path, true);
+    } }, `Make the ${nFailed} failed again`));
+    const ready = w.posts.filter(p => p.status === 'ready').length;
+    a.append(el('button', { class: 'primary', type: 'button', disabled: st.making || !ready, onclick: async () => {
+      if (!confirm(`Open the upload agent for ${ready} ready posts? It opens an Antigravity session with browser automation, asks you to sign in if needed, and asks you once before scheduling.`)) return;
+      const r = await call('/api/week/upload', { sheet: w.path }); if (r) cNote(`The upload agent is open in a new window with ${r.posts} posts. Answer it there.`); } },
+      w.agent_started ? 'Open the upload agent again' : 'Approve videos and upload'));
+  }
+  a.append(back);
+  a.append(el('button', { class: 'linky', type: 'button', onclick: () => api('/api/reveal', { name: w.rel + '/sheet.json' }) }, 'Show folder'));
+  a.append(deleteWeekBtn(w));
+  if (!quiet && !curPost) { $('#cScreen').innerHTML = '<p class="empty">Pick a post to see it here.</p>'; $('#cDetail').innerHTML = ''; }
+  if (curPost && !quiet) { const p = w.posts.find(p => p.id === curPost); if (p) postDetail(w, p); }
+}
+
+function postDetail(w, p) {
+  const s = $('#cScreen'); s.innerHTML = '';
+  if (p.status === 'ready') s.append(el('video', { src: fileUrl(relOf(w, p.id + '/video.mp4')), controls: true, autoplay: true, muted: true, loop: true, playsinline: true }));
+  else s.append(el('p', { class: 'empty' }, p.status === 'idea' ? 'An idea: the video is made after you approve the week.' : p.status === 'making' ? 'Antigravity is making this one now. Progress shows above the posts.' : statusText[p.status] || p.status));
+  const d = $('#cDetail'); d.innerHTML = '';
+  d.append(el('div', {}, el('b', {}, p.et_label), el('div', { style: 'color:var(--sage)' }, p.lk_label)));
+  if (p.error && p.status === 'failed') d.append(el('p', { class: 'err' }, p.error));
+  const box = (k, label, rows) => { const t = el('textarea', { rows }); t.value = Array.isArray(p[k]) ? p[k].join(', ') : (p[k] || '');
+    d.append(el('label', {}, label), t); return t; };
+  const brief = box('brief', 'Brief for the video', 5), title = box('title', 'YouTube title', 2), desc = box('description', 'YouTube description', 4),
+    tags = box('tags', 'Tags', 3), cap = box('fb_caption', 'Facebook caption', 3), thumb = box('thumb_text', 'Thumbnail text', 1);
+  if (p.translations && Object.keys(p.translations).length) d.append(el('label', {}, 'Translated titles'),
+    el('div', { style: 'font-size:12.5px' }, Object.entries(p.translations).map(([k, v]) => el('div', {}, k.toUpperCase() + ': ' + v))));
+  const sched = [p.yt.status !== 'todo' && 'YouTube: ' + p.yt.status + (p.yt.why ? ' (' + p.yt.why + ')' : ''), p.fb.status !== 'todo' && 'Facebook: ' + p.fb.status + (p.fb.why ? ' (' + p.fb.why + ')' : '')].filter(Boolean);
+  if (sched.length && p.status === 'ready') d.append(el('p', {}, sched.join(' · ')));
+  const act = async (action, fields, msg) => { await call('/api/post', { sheet: w.path, post: p.id, action, fields }, msg); const nw = CH.weeks.find(x => x.path === w.path);
+    weekBoard(w.path, true); const np = nw && nw.posts.find(x => x.id === p.id); if (np) postDetail(nw, np); };
+  const btns = el('div', { class: 'btns' });
+  btns.append(el('button', { class: 'ghost', type: 'button', onclick: () => act('edit', { title: title.value, description: desc.value, fb_caption: cap.value, brief: brief.value, thumb_text: thumb.value,
+      tags: tags.value.split(',').map(x => x.trim()).filter(Boolean) }, 'Saved.') }, 'Save changes'));
+  if (p.status === 'idea') btns.append(el('button', { class: 'ghost', type: 'button', onclick: async e => {
+    e.currentTarget.disabled = true; e.currentTarget.textContent = 'Thinking…';
+    await call('/api/week/replan', { sheet: w.path, post: p.id }, 'New idea in place.'); const nw = CH.weeks.find(x => x.path === w.path);
+    weekBoard(w.path, true); const np = nw && nw.posts.find(x => x.id === p.id); if (np) postDetail(nw, np); } }, 'New idea'));
+  if (p.status === 'making') btns.append(el('button', { class: 'ghost', type: 'button', onclick: () => { if (confirm('Stop making this video and leave it out of the week?')) act('skip', null, 'Stopped and left out.'); } }, 'Stop and leave out'));
+  if (['ready', 'failed'].includes(p.status)) btns.append(el('button', { class: 'ghost', type: 'button', onclick: () => { if (confirm('Make this video again from the brief? The current one is replaced.')) act('redo', null, 'It will be made again.'); } }, 'Make again'));
+  if (['idea', 'queued', 'ready', 'failed'].includes(p.status)) btns.append(el('button', { class: 'ghost', type: 'button', onclick: () => act('skip', null, 'Left out.') }, 'Leave out'));
+  if (p.status === 'skipped') btns.append(el('button', { class: 'ghost', type: 'button', onclick: () => act('restore', null, 'Put back.') }, 'Put back'));
+  d.append(btns);
+}
+
+async function init() {
+  const r = await api('/api/styles');
+  STYLES = r.styles;
+  if (r.italian) ITALIAN = r.italian;
+  applyItalian();
+  $('#itToggle').onclick = async () => { ITALIAN = await api('/api/italian', { on: !ITALIAN.on }); applyItalian(); if (current) select(current.id); };
+  $('#itVoice').onchange = async () => { ITALIAN = await api('/api/italian', { voice: $('#itVoice').value }); applyItalian(); if (current) select(current.id); };
+  setDir(r.outdir);
+  select(STYLES[0].id);
+  loadRecent();
+  $('#changeDir').onclick = async () => { const x = await api('/api/outdir', {}); setDir(x.outdir); loadRecent(); };
+  $('#openDir').onclick = () => api('/api/open-folder', {});
+  $('#zoom').addEventListener('click', e => e.currentTarget.close());
+  $('#vMake').onclick = () => setView(false);
+  $('#vChan').onclick = () => setView(true);
+  $('#addChan').onclick = () => { curChan = null; curWeek = null; loadChannels(); channelForm(); };
+  setInterval(() => fetch('/api/ping').catch(() => {}), 5000);
+  fetch('/api/ping');
+}
+function setDir(d) { const p = $('#outdir'); p.textContent = d; p.title = d; }
+init().catch(e => { document.body.innerHTML = '<p style="padding:40px">ReelCraft couldn’t start: ' + e.message + '</p>'; });
+</script>
+</body>
+</html>
