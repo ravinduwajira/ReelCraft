@@ -74,7 +74,13 @@ Draw anything else yourself with ink outlines: `circle(ctx,x,y,r)`, `ellipse(ctx
 `mix(hexA, hexB, k)` colour blend.
 
 ## Sound cues
-`sfx(name, at)` with name `'pop' | 'whoosh' | 'boing' | 'thud' | 'clang' | 'chime' | 'sparkle' | 'tick' | 'scribble' | 'riser' | 'heartbeat' | 'tweet'`, at = seconds into the shot.
+`sfx(name, at)`, at = seconds into the shot. Prefer the REAL recorded sounds when one fits what is on screen (a receipt
+printing → `'receipt-printer'`, a till → `'cash-register'`, a knock → `'door-knock'`, people laughing → `'laugh'`):
+`applause bell-ding boiling-water-kettle camera-shutter car-pass-by cash-register cinematic-boom click clock-ticking coin
+door-creak door-knock electric-spark footsteps-grass footsteps-snow footsteps-wood gasp glass-break heartbeat impact-hit
+jump laugh magic-chime metal-clank notification page-turn paper-rustle pop punch ratchet receipt-printer riser steam-hiss
+swish-sword swoosh thunder typing-keyboard water-splash whoosh`.
+Cartoon sounds made in code: `'boing' | 'thud' | 'clang' | 'chime' | 'sparkle' | 'tick' | 'scribble' | 'tweet'`.
 Call them at the TOP LEVEL of the body (never inside `if`). 1 to 3 per shot: on pops, impacts and reveals.
 
 ## Layout rules

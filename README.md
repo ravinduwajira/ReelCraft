@@ -17,7 +17,7 @@ scripts, weekly plans) is done by **Google Antigravity** using **your own Antigr
 | Motivation | Motivation short, Motivation long, Stickman motivation |
 | Long videos | Narrated explainer, Series episode, Motion graphics, Maths and science, Remotion video |
 
-The three stick-figure styles (explainer, comedy skit, long explainer) use their own cartoon engine in `stickfig/`: Antigravity writes the script and draws every shot in code (sets, a recurring cast with expressive faces, pop-in labels, counters), each shot is checked and fixed before rendering, and the voice, music, sound effects and render run on your PC. A 45 second short takes about 15 to 25 minutes, mostly the voice on the CPU.
+The three stick-figure styles (explainer, comedy skit, long explainer) use their own cartoon engine in `stickfig/`: Antigravity writes the script and draws every shot in code (sets, a recurring cast with expressive faces, pop-in labels, counters), each shot is checked and fixed before rendering, and the voice, music, sound effects and render run on your PC. Sound effects and ambience are real recordings from `library/` (all CC0 or public domain, licences in `library/licenses.json`); the music is composed in code. A 45 second short takes about 15 to 25 minutes, mostly the voice on the CPU.
 
 Also:
 

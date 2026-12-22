@@ -45,7 +45,11 @@ PROPS_FOR_THUMB = ('drawPhone', 'drawLaptop', 'drawTV', 'drawReceipt', 'drawPape
                    'drawPizza', 'drawBottle', 'drawPill', 'drawPlant', 'drawTree', 'drawHouse', 'drawCar', 'drawBed', 'drawGlobe',
                    'drawRocket', 'drawBattery', 'drawGerm', 'drawAtom', 'drawFlask', 'drawBigHand', 'drawBigEye', 'drawBone', 'drawLock',
                    'drawTrophy', 'drawGift', 'drawThermometer', 'drawCalendar', 'drawSpeaker', 'drawDollar')
-SFX_NAMES = ('pop', 'whoosh', 'boing', 'thud', 'clang', 'chime', 'sparkle', 'tick', 'scribble', 'riser', 'heartbeat', 'tweet')
+SYNTH_SFX = ('pop', 'whoosh', 'boing', 'thud', 'clang', 'chime', 'sparkle', 'tick', 'scribble', 'riser', 'heartbeat', 'tweet')
+LIB = APP / 'library'   # CC0 / public-domain sounds, licences in library/licenses.json
+LIB_SFX = tuple(sorted(p.name for p in (LIB / 'sfx').iterdir() if p.is_dir())) if (LIB / 'sfx').is_dir() else ()
+LIB_AMB = tuple(sorted(p.name for p in (LIB / 'ambience').iterdir() if p.is_dir())) if (LIB / 'ambience').is_dir() else ()
+SFX_NAMES = tuple(sorted(set(SYNTH_SFX) | set(LIB_SFX)))
 
 
 def _studio_models() -> Path:
@@ -202,7 +206,8 @@ def plan_shots(topic: str, script: dict, shots: list[dict], wide: bool, brief: s
         + 'Output ONLY JSON:\n'
           '{"cast":{"HOST":{"cols":"green","hair":"tuft"},"OTHER_NAME":{"cols":"purple","hair":"grey","glasses":"round"}},\n'
           ' "shots":[{"id":0,"set":"shop|kitchen|room|bedroom|office|lab|outdoor|night|space|blueprint|table|plain|sunburst",'
-          '"show":"what we see and what moves, in 1 or 2 sentences: who (cast names), doing what, which props, which labels pop in"}],\n'
+          '"show":"what we see and what moves, in 1 or 2 sentences: who (cast names), doing what, which props, which labels pop in",'
+          '"amb":"a background sound for this shot or none: ' + (' '.join(LIB_AMB) or 'none') + '"}],\n'
           ' "thumb":{"words":"2-4 WORDS","tag":"1-2 WORDS","eyes":"wide|happy|squint|smug|normal","mouth":"o|grin|teeth|frown|smirk",'
           f'"prop":"one of: {", ".join(PROPS_FOR_THUMB)}","colors":["#fff6c9","#ffc94a","#f5902e"]}}}}\n'
           'Cast: 1 to 4 people; cols one of red blue yellow green navy purple orange teal pink grey white black brown; '
@@ -482,9 +487,18 @@ def make_video(topic: str, out_dir: Path, *, skill: str = 'stick-figure', target
         if name in SFX_NAMES and sid in starts:
             cues.append((starts[sid] + float(at), name))
     whips = [s['end'] for s in shots if s['tr'] == 'whip']
-    log('Mixing the composed music and sound effects…')
+    amb, plan_by_id = [], {int(p.get('id', -1)): p for p in plan.get('shots', []) if isinstance(p, dict) and str(p.get('id', '')).lstrip('-').isdigit()}
+    for s_ in shots:   # join neighbouring shots with the same background sound into one bed
+        name = str(plan_by_id.get(s_['id'], {}).get('amb') or '').strip().lower()
+        name = name if name in LIB_AMB else ''
+        if amb and amb[-1][2] == name and abs(amb[-1][1] - s_['start']) < .01:
+            amb[-1][1] = s_['end']
+        else:
+            amb.append([s_['start'], s_['end'], name])
+    amb = [tuple(x) for x in amb if x[2]]
+    log('Mixing the composed music, CC0 sound effects and ambience…')
     mood = 'bright' if skill == 'funny-stick' else 'curious'
-    sound.build_mix(work / 'audio' / 'vo.wav', work / 'audio' / 'mix.wav', whips, cues, mood, voice=narration)
+    sound.build_mix(work / 'audio' / 'vo.wav', work / 'audio' / 'mix.wav', whips, cues, mood, voice=narration, ambience=amb)
     _check_stop(stop_event)
 
     render(work, len(shots), log, stop_event)

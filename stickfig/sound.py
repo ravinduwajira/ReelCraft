@@ -1,12 +1,21 @@
-"""Sound for stick-figure explainers: cartoon SFX and a playful underscore, all synthesised in code (copyright-free).
+"""Sound for stick-figure explainers: a playful underscore composed in code, real CC0 sound effects and ambience from
+ReelCraft's library (library/, every file CC0 or public domain, see library/licenses.json), and synthesised cartoon SFX
+for anything the library does not have.
 
-build_mix(vo_wav, out_wav, whips, cues, mood) writes the voice + music + SFX mix (44.1 kHz mono, not yet loudness-normalised).
+build_mix(vo_wav, out_wav, whips, cues, mood, ambience) writes the voice + music + SFX + ambience mix
+(44.1 kHz mono, not yet loudness-normalised).
 """
+import subprocess
+import sys
+from functools import lru_cache
+from pathlib import Path
 import numpy as np
 import soundfile as sf
 from scipy import signal
 
 SR = 44100
+LIB = Path(__file__).resolve().parent.parent / 'library'
+NO_WINDOW = 0x08000000 if sys.platform == 'win32' else 0
 rng = np.random.default_rng(3)
 
 
@@ -118,6 +127,64 @@ SFX_GAIN = {'pop': .5, 'whoosh': .35, 'boing': .4, 'thud': .6, 'clang': .45, 'ch
 
 
 # ---------------- music: a light pizzicato + glockenspiel underscore ----------------
+
+# ---------------- the CC0 library ----------------
+def library_names(kind='sfx'):
+    d = LIB / kind
+    return sorted(p.name for p in d.iterdir() if p.is_dir() and any(p.glob('*.*'))) if d.is_dir() else []
+
+
+@lru_cache(maxsize=128)
+def _decode(path, max_sec):
+    """An mp3/wav from the library as 44.1 kHz mono float, cut to max_sec."""
+    try:
+        raw = subprocess.run(['ffmpeg', '-v', 'error', '-i', str(path), '-t', str(max_sec), '-ac', '1', '-ar', str(SR), '-f', 'f32le', '-'],
+                             capture_output=True, check=True, creationflags=NO_WINDOW).stdout
+    except Exception:  # noqa: BLE001
+        return None
+    x = np.frombuffer(raw, dtype=np.float32).astype(np.float64)
+    return x if len(x) > SR * .03 else None
+
+
+def lib_sfx(name, seed=0, max_sec=2.2):
+    """A real sound effect: one of the files in library/sfx/<name>, trimmed, faded and peak-levelled."""
+    files = sorted((LIB / 'sfx' / name).glob('*.*')) if (LIB / 'sfx' / name).is_dir() else []
+    if not files:
+        return None
+    x = _decode(str(files[seed % len(files)]), 15)
+    if x is None:
+        return None
+    a = np.abs(x); idx = np.where(a > a.max() * .06)[0]   # skip the quiet lead-in, then cut to length
+    x = x[max(0, idx[0] - int(.005 * SR)):][:int(max_sec * SR)] if len(idx) else x[:int(max_sec * SR)]
+    n = len(x); f = min(n, int(.25 * SR))
+    x = x.copy(); x[n - f:] *= np.linspace(1, 0, f) ** 2
+    return x / (np.max(np.abs(x)) + 1e-9) * .9
+
+
+def lib_ambience(name, dur, seed=0):
+    """A looped ambience bed of dur seconds, levelled to a fixed loudness."""
+    files = sorted((LIB / 'ambience' / name).glob('*.*')) if (LIB / 'ambience' / name).is_dir() else []
+    if not files:
+        return None
+    x = _decode(str(files[seed % len(files)]), 90)
+    if x is None:
+        return None
+    x = x[int(min(1.0, len(x) / SR / 4) * SR):]   # skip any fade-in at the start of the file
+    N = int(dur * SR); out = np.zeros(N); xf = int(.5 * SR); pos = 0
+    while pos < N:   # loop with a short crossfade
+        seg = x[:N - pos + xf].copy()
+        if pos:
+            k = min(xf, len(seg)); seg[:k] *= np.linspace(0, 1, k);
+        out[pos:pos + len(seg)] += seg[:N - pos]
+        pos += max(1, len(seg) - xf)
+    rms = np.sqrt(np.mean(out ** 2)) + 1e-9
+    return out / rms * .018   # about 16 to 20 dB under the voice
+
+
+LIB_GAIN = {'whoosh': .3, 'pop': .35, 'cinematic-boom': .5, 'impact-hit': .5, 'punch': .5, 'thunder': .45, 'applause': .35,
+            'laugh': .4, 'glass-break': .45, 'riser': .35, 'heartbeat': .5, 'click': .4, 'notification': .35, 'magic-chime': .35}
+
+
 def midi(m): return 440 * 2 ** ((m - 69) / 12)
 
 
@@ -162,7 +229,8 @@ def underscore(dur, mood='curious', bpm=104):
     return music
 
 
-def build_mix(vo_wav, out_wav, whips=(), cues=(), mood='curious', tail=0.8, music_gain=.16, voice=True):
+def build_mix(vo_wav, out_wav, whips=(), cues=(), mood='curious', tail=0.8, music_gain=.16, voice=True, ambience=()):
+    """cues: [(at, name)], a library sound (library/sfx/<name>) or a synth one; ambience: [(start, end, name)]."""
     vo, sr = sf.read(str(vo_wav), dtype='float32')
     if vo.ndim > 1: vo = vo.mean(1)
     if sr != SR:
@@ -171,9 +239,23 @@ def build_mix(vo_wav, out_wav, whips=(), cues=(), mood='curious', tail=0.8, musi
     dur = len(vo) / SR + tail; N = int(dur * SR)
     voice_bus = np.zeros(N); voice_bus[:len(vo)] = vo
     sfx = np.zeros(N)
-    for w in whips: place(sfx, whoosh(.36), max(0, w - .22), .35)
-    for (at, name) in cues:
-        if name in SFX: place(sfx, SFX[name](), max(0, at), SFX_GAIN[name] * .8)
+    for k, w in enumerate(whips):   # transitions: real whooshes when the library has them, else synth
+        x = lib_sfx('whoosh', k, .8) if k % 2 == 0 else None
+        place(sfx, x if x is not None else whoosh(.36), max(0, w - .22), .3 if x is not None else .35)
+    for k, (at, name) in enumerate(cues):
+        x = lib_sfx(name, k) if name not in ('tick', 'boing', 'scribble', 'sparkle', 'tweet') else None
+        if x is not None:
+            place(sfx, x, max(0, at), LIB_GAIN.get(name, .42))
+        elif name in SFX:
+            place(sfx, SFX[name](), max(0, at), SFX_GAIN[name] * .8)
+    amb = np.zeros(N)
+    for k, (a, b, name) in enumerate(ambience or ()):
+        a, b = max(0.0, float(a)), min(dur, float(b))
+        if b - a < .5: continue
+        x = lib_ambience(name, b - a + .6, k)
+        if x is None: continue
+        n = len(x); f = min(n // 2, int(.6 * SR)); x[:f] *= np.linspace(0, 1, f); x[n - f:] *= np.linspace(1, 0, f)
+        place(amb, x, max(0, a - .3))
     music = underscore(dur, mood)[:N]
     # duck the music under the voice (a smooth envelope of the voice level)
     env = np.abs(voice_bus); win = int(.25 * SR); cs = np.concatenate([[0], np.cumsum(env)])
@@ -181,7 +263,9 @@ def build_mix(vo_wav, out_wav, whips=(), cues=(), mood='curious', tail=0.8, musi
     env = env / (env.max() + 1e-9); duck = 1 - .55 * np.clip(env * 3, 0, 1)
     fade = np.minimum(1, np.arange(N) / (.4 * SR)) * np.minimum(1, (N - np.arange(N)) / (.8 * SR))
     gain = music_gain if voice else music_gain * 3.2
-    mix = voice_bus + sfx * (1 if voice else 1.4) + music * duck * fade * gain
+    vrms = np.sqrt(np.mean(voice_bus[np.abs(voice_bus) > .02] ** 2)) if voice and np.any(np.abs(voice_bus) > .02) else .1
+    mix = (voice_bus + sfx * (1 if voice else 1.4) + music * duck * fade * gain
+           + amb * (.5 + .5 * duck) * fade * (vrms / .1) * (1 if voice else 1.6))
     peak = np.max(np.abs(mix)) + 1e-9
     if peak > .95: mix = mix * .95 / peak
     sf.write(str(out_wav), mix.astype(np.float32), SR)
