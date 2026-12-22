@@ -70,6 +70,22 @@ TYPES = {
     'minecraft': ('Block build', 'isometric-animation', 'One block-build reel.', False),
 }
 
+def type_settings(type_id):
+    """What a weekly type asks for, as engine settings: script length, narrator voice, narration on or off,
+    and the type's own description (used as a brief for the script)."""
+    _, _, ask, narrated = TYPES[type_id]
+    low = ask.lower()
+    target = ''
+    m = re.search(r'(\d+)\s*to\s*(\d+)\s*seconds', low)
+    if m:
+        mid = (int(m.group(1)) + int(m.group(2))) / 2
+        target = 'short_30' if mid <= 35 else 'short_45' if mid <= 50 else 'short_58'
+    elif not narrated:
+        target = 'short_30'   # the quick visual reels: short, music and words
+    v = re.search(r'\b([ab][fm]_[a-z]+)\b', ask)
+    return {'target': target, 'voice': v.group(1) if v else '', 'narration': bool(narrated), 'brief': ask}
+
+
 # posting times, US Eastern (hour, minute). Weekend mornings start earlier.
 SLOTS = {1: [(12, 0)], 2: [(12, 0), (19, 0)], 3: [(10, 0), (13, 0), (19, 0)]}
 WEEKEND = {1: [(10, 0)], 2: [(10, 0), (19, 0)], 3: [(10, 0), (14, 0), (19, 0)]}
@@ -489,6 +505,16 @@ def italian_voice():
     return v if v in ('im_nicola', 'if_sara') else 'im_nicola'
 
 
+def limit_wait_until(outdir):
+    """the latest time a queued video is waiting for (Antigravity's quota to refill), or 0"""
+    t = 0
+    for s in list_weeks(outdir):
+        for p in s['posts']:
+            if p.get('status') == 'queued' and p.get('limit_until'):
+                t = max(t, p['limit_until'])
+    return t
+
+
 class Queue:
     def __init__(self):
         self.lock = threading.Lock()
@@ -510,6 +536,14 @@ class Queue:
             self.thread.start()
 
     def next_post(self):
+        until = limit_wait_until(self.outdir)
+        if until > time.time():
+            self.current = None
+            log(f'Antigravity quota used up: waiting until {dt.datetime.fromtimestamp(until):%Y-%m-%d %H:%M}')
+            while time.time() < until:
+                time.sleep(min(30, max(1, until - time.time())))
+                until = limit_wait_until(self.outdir) or until    # a redo or a delete may change it
+            log('quota wait over: carrying on')
         for s in sorted(list_weeks(self.outdir), key=lambda s: (s['start'], s['created'])):
             if s.get('paused') or s.get('state', 'making') != 'making':
                 continue
@@ -566,6 +600,9 @@ class Queue:
             except Exception:
                 pass
 
+        quota = None
+        it = sheet['channel'].get('lang') == 'it'
+        ts = type_settings(sheet['channel']['type'])
         try:
             _log_step('Starting silent ReelCraft render…')
             reelcraft_engine.render_antigravity_video(
@@ -576,10 +613,16 @@ class Queue:
                 out_thumb=folder / 'thumb.jpg',
                 log_fn=_log_step,
                 stop_event=self.stop_event,
-                lang='it' if sheet['channel'].get('lang') == 'it' else 'en',
-                voice=italian_voice(),
+                lang='it' if it else 'en',
+                voice=italian_voice() if it else ts['voice'],
+                target=ts['target'],
+                narration=ts['narration'],
+                type_brief=ts['brief'],
             )
             ok = (folder / 'video.mp4').exists()
+        except agy.QuotaError as e:
+            quota = e
+            (folder / 'failed.txt').write_text(str(e), encoding='utf-8')
         except Exception as e:  # noqa: BLE001
             (folder / 'failed.txt').write_text(f'Render failed: {e}', encoding='utf-8')
         self.stop_event = None
@@ -601,6 +644,15 @@ class Queue:
             )
         else:
             why = (folder / 'failed.txt').read_text(encoding='utf-8', errors='replace')[:400] if (folder / 'failed.txt').exists() else 'Antigravity finished without writing video.mp4.'
+            if quota and cur.get('limit_hits', 0) < 8:
+                # Antigravity's quota: not this video's fault. Put it back in line and carry on when it refills.
+                # (Finished steps are cached, so the video picks up where it stopped.)
+                until = max(quota.resets_at or 0, time.time() + 900) + 120
+                at = dt.datetime.fromtimestamp(until).strftime('%a %I:%M %p').replace(' 0', ' ')
+                log(f'{pid}: Antigravity quota used up, waiting until {at}')
+                update_post(sheet_path, pid, status='queued', error=None, limit_until=until,
+                            limit_hits=cur.get('limit_hits', 0) + 1, waiting=f'Antigravity quota used up: carries on {at}')
+                return
             tries = cur.get('net_retries', 0)
             if (is_network_error(why) or not online()) and tries < 3:
                 # the internet dropped: put it back in line and wait for the connection instead of failing

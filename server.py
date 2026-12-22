@@ -371,15 +371,30 @@ def start_antigravity(skill, prompt, voiceover='', model='flash'):
                 del job['log'][:-200]
 
         try:
-            res = reelcraft_engine.render_antigravity_video(
-                skill=skill,
-                prompt=prompt,
-                out_dir=d,
-                voiceover=voiceover,
-                log_fn=log_line,
-                lang='it' if it_on else 'en',
-                voice=it_voice,
-            )
+            for attempt in range(4):
+                try:
+                    res = reelcraft_engine.render_antigravity_video(
+                        skill=skill,
+                        prompt=prompt,
+                        out_dir=d,
+                        voiceover=voiceover,
+                        log_fn=log_line,
+                        lang='it' if it_on else 'en',
+                        voice=it_voice,
+                    )
+                    break
+                except agy.QuotaError as q:
+                    # Antigravity's quota is used up. Finished steps are saved, so wait for the refill and carry on.
+                    until = max(q.resets_at or 0, time.time() + 900) + 60
+                    at = time.strftime('%a %I:%M %p', time.localtime(until)).replace(' 0', ' ')
+                    if attempt == 3 or until - time.time() > 6 * 3600:
+                        raise RuntimeError(f'Antigravity quota used up until {at}. Your progress is saved: '
+                                           'press Make again after that and it carries on where it stopped.') from q
+                    log_line(f'Antigravity quota used up. Waiting until {at}, then carrying on by itself '
+                             '(keep ReelCraft open).')
+                    while time.time() < until:
+                        time.sleep(min(30, until - time.time()))
+                    log_line('Quota refilled: carrying on.')
             job['video'] = res.get('video')
             job['sheet'] = res.get('sheet')
             job['thumb'] = res.get('thumb')

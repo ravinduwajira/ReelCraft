@@ -62,6 +62,10 @@ quota. Nobody else's account is involved, and nobody else can use yours.
 - **What uses no quota:** the voice, animation, captions, music, sound effects, thumbnails and the 8 quick styles.
   All of these run on your PC.
 - **To save quota:** in **Channels and weeks**, keep the model on **Flash**. **Pro** uses more.
+- **When the quota runs out:** nothing is lost. ReelCraft reads the refill time from `agy usage`. Weekly videos
+  wait in line and carry on by themselves once the quota refills. A single video waits too, if the refill is
+  within 6 hours; otherwise press Make again later and it picks up where it stopped. Keep ReelCraft open while it
+  waits.
 
 ### YouTube and Facebook (optional): weekly uploads
 

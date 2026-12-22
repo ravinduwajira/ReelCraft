@@ -109,6 +109,28 @@ def _infer_ratio(skill: str, prompt: str) -> str:
     return STYLE_PRESETS.get(skill, {}).get('ratio', '9:16')
 
 
+TARGET_MODES = ('short_30', 'short_45', 'short_58', 'long_2m', 'long_5m', 'long_8m')
+
+NO_NARRATION_BRIEF = ('THERE IS NO NARRATOR: this video is music and big on-screen words only. Write short, punchy '
+                      'lines (3 to 8 words each) that read well on screen, not spoken-style sentences.')
+
+
+def _mute_voice(proj_dir: Path, log: Callable[[str], None]) -> None:
+    """Music-and-words videos: keep the voice's timing (it placed every word), but mix silence instead of the
+    voice, so the music and sound effects carry the video. The mix is then mastered to -14 LUFS as usual."""
+    import numpy as np
+    import soundfile as sf
+    voice = proj_dir / 'voice.wav'
+    flag = proj_dir / '.voice_muted'
+    if flag.is_file() or not voice.is_file():
+        return
+    data, sr = sf.read(str(voice), dtype='float32')
+    sf.write(str(voice), np.zeros_like(data), sr, subtype='PCM_16')
+    (proj_dir / 'master_audio.wav').unlink(missing_ok=True)
+    flag.write_text('ok', encoding='utf-8')
+    log('No narration for this type: music, sound effects and on-screen words only.')
+
+
 def _infer_target_mode(skill: str, prompt: str, ratio: str) -> str:
     low = (prompt or '').lower()
     m_min = re.search(r'(\d+)\s*minute', low)
@@ -146,9 +168,12 @@ def _infer_voice(prompt: str, lang: str = 'en', default: str = '') -> str:
             if vid in (prompt or ''):
                 return vid
         return default if default in ITALIAN_VOICES else 'im_nicola'
-    for vid in ('am_onyx', 'bm_george', 'am_michael', 'af_heart', 'bf_emma', 'am_adam', 'am_fenrir', 'af_bella'):
+    english = ('am_onyx', 'bm_george', 'am_michael', 'af_heart', 'bf_emma', 'am_adam', 'am_fenrir', 'af_bella')
+    for vid in english:
         if vid in (prompt or ''):
             return 'am_fenrir' if vid == 'am_onyx' else vid
+    if default in english:   # the voice a weekly type asks for
+        return 'am_fenrir' if default == 'am_onyx' else default
     return 'am_michael'
 
 
@@ -299,8 +324,16 @@ def render_antigravity_video(
     stop_event: threading.Event | None = None,
     lang: str = 'en',
     voice: str = '',
+    target: str = '',
+    narration: bool = True,
+    type_brief: str = '',
 ) -> dict[str, Any]:
-    """Build and render a full narrated + animated MP4 silently in the background."""
+    """Build and render a full narrated + animated MP4 silently in the background.
+
+    target: script length ('short_30' ... 'long_8m'); empty = from the prompt and style.
+    narration: False makes a music-and-words video: the voice is only used to time the words, then muted.
+    type_brief: extra rules for the script (a weekly type's description).
+    """
     # Import shared studio builders lazily so startup stays instant
     local_voice_engine, thumbnail_studio = _tools()
     import app_server as studio_mod  # noqa: E402
@@ -311,7 +344,7 @@ def render_antigravity_video(
 
     preset = STYLE_PRESETS.get(skill, {'template': 'auto', 'actor': 'leo', 'theme': 'tech-glow', 'ratio': '9:16'})
     ratio = _infer_ratio(skill, prompt)
-    target_mode = _infer_target_mode(skill, prompt, ratio)
+    target_mode = target if target in TARGET_MODES else _infer_target_mode(skill, prompt, ratio)
     lang = lang if lang in LANG_RULES else 'en'
     voice_id = _infer_voice(prompt, lang, voice)
     # Extract core topic for clean scripting
@@ -335,7 +368,7 @@ def render_antigravity_video(
             target_mode=target_mode,
             niche=skill.replace('-', ' ').title(),
             log_fn=log,
-            brief=STYLE_BRIEFS.get(skill, ''),
+            brief=' '.join(b for b in (STYLE_BRIEFS.get(skill, ''), type_brief, '' if narration else NO_NARRATION_BRIEF) if b),
             lang=lang,
         )
         script = str(gen.get('script') or '').strip()
@@ -405,6 +438,9 @@ def render_antigravity_video(
             raise RuntimeError('Timeline audit failed.')
         audit_flag.write_text('ok', encoding='utf-8')
 
+    if not narration:
+        _mute_voice(proj_dir, log)   # after the timing check, which reads the real voice
+
     if (proj_dir / 'master_audio.wav').is_file() and (proj_dir / 'master_audio.wav').stat().st_size > 10_000:
         log('Resuming: reusing mastered -14 LUFS audio.')
     else:
@@ -473,7 +509,8 @@ def render_antigravity_video(
         'prompt': prompt,
         'ratio': ratio,
         'word_count': len(script.split()),
-        'voice': voice_id,
+        'voice': voice_id if narration else 'none (music and words)',
+        'target': target_mode,
         'thumb_headline': headline,
         'lang': lang,
     }, indent=2, ensure_ascii=False), encoding='utf-8')
